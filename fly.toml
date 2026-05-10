@@ -1,0 +1,47 @@
+# Fly.io deploy config. Run `fly launch` to create the app (it'll detect
+# this file), then `fly volumes create flyfishtech_data --size 3 --region bom`
+# to provision the persistent disk, then `fly deploy`.
+
+app = "flyfishtech"            # change to your chosen app name
+primary_region = "bom"          # Mumbai — closest to Indian users
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  NODE_ENV = "production"
+  PORT = "3000"
+  DATABASE_URL = "file:/data/flyfishtech.db"
+  UPLOADS_DIR = "/data/uploads"
+
+# Persistent disk — survives deploys and restarts.
+[[mounts]]
+  source = "flyfishtech_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  auto_stop_machines = false   # keep one instance warm
+  auto_start_machines = true
+  min_machines_running = 1
+  processes = ["app"]
+
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 200
+    hard_limit = 250
+
+[[services.ports]]
+  handlers = ["http"]
+  port = 80
+  force_https = true
+
+[[services.ports]]
+  handlers = ["tls", "http"]
+  port = 443
+
+[[vm]]
+  cpu_kind = "shared"
+  cpus = 1
+  memory = "512mb"
