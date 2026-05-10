@@ -18,15 +18,17 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const ip = await getClientIpFromHeaders();
-  // Admins are exempt from the IP block — otherwise they could lock
-  // themselves out of the dashboard by blocking their own IP and have no
-  // way back in short of editing the DB directly.
-  const [currentUser, ipBlocked] = await Promise.all([
-    getCurrentUser(),
-    isIpBlocked(ip),
-  ]);
-  const blocked = ipBlocked && !currentUser?.is_admin;
+  let blocked = false;
+  try {
+    const ip = await getClientIpFromHeaders();
+    const [currentUser, ipBlocked] = await Promise.all([
+      getCurrentUser(),
+      isIpBlocked(ip),
+    ]);
+    blocked = ipBlocked && !currentUser?.is_admin;
+  } catch (e) {
+    console.error("[layout] DB check failed:", e);
+  }
 
   return (
     <html lang="en" suppressHydrationWarning>
