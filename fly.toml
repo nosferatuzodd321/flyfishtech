@@ -5,9 +5,6 @@
 app = "flyfishtech"            # change to your chosen app name
 primary_region = "bom"          # Mumbai — closest to Indian users
 
-[build]
-  dockerfile = "Dockerfile"
-
 [env]
   NODE_ENV = "production"
   PORT = "3000"
