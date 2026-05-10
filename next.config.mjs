@@ -1,9 +1,5 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  output: "standalone",
-  turbopack: {
-    root: process.cwd(),
-  },
   async headers() {
     return [
       {
@@ -25,7 +21,6 @@ const nextConfig = {
         ],
       },
       {
-        // Auth-gated attachments — never let a shared cache hold them.
         source: "/api/uploads/:path*",
         headers: [{ key: "Cache-Control", value: "private, max-age=300" }],
       },
