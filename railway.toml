@@ -1,21 +1,9 @@
-# Railway deploy config. The Dockerfile in the repo root is what runs.
-#
-# After `railway up` (or after connecting the GitHub repo), in the dashboard:
-#   1. Add a Volume mounted at /data — this is where the SQLite DB and
-#      uploaded attachments live across deploys.
-#   2. Add the env vars from .env.example (everything not commented "dev").
-#   3. Trigger a deploy.
-
 [build]
-builder = "DOCKERFILE"
-dockerfilePath = "Dockerfile"
+builder = "NIXPACKS"
 
 [deploy]
-# Docker CMD already starts the server; no override needed.
+startCommand = "npm start"
 restartPolicyType = "ON_FAILURE"
 restartPolicyMaxRetries = 10
 healthcheckPath = "/api/me"
-# /api/me returns 401 when not authed, which is fine — Railway treats <500
-# as "alive". We pick this endpoint because it exercises the DB connection,
-# so a broken DB shows up as an unhealthy container rather than silent.
 healthcheckTimeout = 30
