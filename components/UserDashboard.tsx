@@ -424,7 +424,7 @@ function ReferCard() {
 
   async function share() {
     const shareData = {
-      title: "Join me on FlyFishTech",
+      title: "Join me on Tradilium",
       text: `Use my code ${code} to get $10 when you fund your first trade.`,
       url: typeof window !== "undefined" ? window.location.origin : "",
     };

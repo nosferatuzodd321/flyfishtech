@@ -15,7 +15,7 @@ export default function BlockedPage() {
         </div>
         <h1 className="text-2xl font-semibold">Access Denied</h1>
         <p className="text-sm text-gray-400 leading-relaxed">
-          Your access to FlyFishTech has been restricted. If you believe this is
+          Your access to Tradilium has been restricted. If you believe this is
           a mistake, please contact support from a different network.
         </p>
       </div>

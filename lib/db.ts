@@ -190,7 +190,7 @@ async function runInit(pool: pg.Pool) {
       );
     }
 
-    const seedEmail = (process.env.ADMIN_EMAIL ?? "admin@flyfishtech.com")
+    const seedEmail = (process.env.ADMIN_EMAIL ?? "admin@tradilium.com")
       .trim()
       .toLowerCase();
     const seedPassword = process.env.ADMIN_PASSWORD ?? "admin123";

@@ -30,7 +30,7 @@ export default function Brand({
         </svg>
       </span>
       <span className={`${dims.text} font-semibold tracking-tight`}>
-        Fly<span className="text-accent">Fish</span>Tech
+        Tradi<span className="text-accent">lium</span>
       </span>
     </span>
   );

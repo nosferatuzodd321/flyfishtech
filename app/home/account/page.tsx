@@ -3,9 +3,10 @@ import { getCurrentUser } from "@/lib/auth";
 import TopBar from "@/components/TopBar";
 import AccountClient from "@/components/AccountClient";
 import AccountSections from "@/components/AccountSections";
+import WithdrawalsHistory from "@/components/WithdrawalsHistory";
 import { formatDateLong } from "@/lib/format";
 
-export const metadata = { title: "Account · FlyFishTech" };
+export const metadata = { title: "Account · Tradilium" };
 
 export default async function AccountPage() {
   const user = await getCurrentUser();
@@ -46,6 +47,10 @@ export default async function AccountPage() {
 
         <div className="mb-6">
           <AccountClient />
+        </div>
+
+        <div className="mb-6">
+          <WithdrawalsHistory />
         </div>
 
         <AccountSections />

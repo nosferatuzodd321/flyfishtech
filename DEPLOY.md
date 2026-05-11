@@ -1,4 +1,4 @@
-# FlyFishTech — Complete Deployment Guide
+# Tradilium — Complete Deployment Guide
 
 This walks you through deploying on **Railway** using:
 - **Neon** — your PostgreSQL database (stores users, trades, balances, etc.)
@@ -25,7 +25,7 @@ You'll need accounts on three websites. All of them have **free tiers** that are
 If your project isn't on GitHub yet:
 
 1. Go to [github.com/new](https://github.com/new)
-2. Give it a name like `flyfishtech`, set it to **Private**, click **Create repository**
+2. Give it a name like `tradilium`, set it to **Private**, click **Create repository**
 3. Open your terminal, go into your project folder, and run:
 
 ```bash
@@ -33,7 +33,7 @@ git init
 git add .
 git commit -m "Initial commit"
 git branch -M main
-git remote add origin https://github.com/YOUR-USERNAME/flyfishtech.git
+git remote add origin https://github.com/YOUR-USERNAME/tradilium.git
 git push -u origin main
 ```
 
@@ -45,7 +45,7 @@ Replace `YOUR-USERNAME` with your GitHub username.
 
 1. Go to [neon.tech](https://neon.tech) and log in.
 2. Click **"Create a project"**.
-3. Give it any name (e.g. `flyfishtech`).
+3. Give it any name (e.g. `tradilium`).
 4. For **Region**, pick **AWS ap-south-1 (Mumbai)** — closest to India.
 5. Click **Create project**.
 6. You'll see a screen with connection details. Click the dropdown that says **"Node.js"** and change it to **"Connection string"**.
@@ -65,7 +65,7 @@ It's **completely free** with no credit card required.
 1. Go to [supabase.com](https://supabase.com) and click **"Start your project"**.
 2. Sign up with GitHub (easiest) or with your email.
 3. Click **"New project"**.
-   - Give it a name like `flyfishtech`.
+   - Give it a name like `tradilium`.
    - Set a **Database Password** (write it down, you might need it later).
    - Choose **Region**: pick `Southeast Asia (Singapore)` — closest to India.
    - Click **"Create new project"**.
@@ -115,7 +115,7 @@ Save both outputs. The first is your **JWT_SECRET**, the second is your **ENCRYP
 
 1. Go to [railway.app](https://railway.app) and log in with GitHub.
 2. Click **"New Project"** → **"Deploy from GitHub repo"**.
-3. Find and select your `flyfishtech` repository.
+3. Find and select your `tradilium` repository.
 4. Railway will start deploying automatically. It'll fail the first time because the environment variables aren't set yet — that's fine.
 5. Click on your service (it'll be in the project view), then click the **"Variables"** tab.
 6. Add each of these variables one by one by clicking **"+ New Variable"**:
@@ -140,7 +140,7 @@ Save both outputs. The first is your **JWT_SECRET**, the second is your **ENCRYP
 
 ## Step 6 — Get Your URL and Finish Setup
 
-1. After your site is live, copy your Railway URL (looks like `https://flyfishtech-production.up.railway.app`).
+1. After your site is live, copy your Railway URL (looks like `https://tradilium-production.up.railway.app`).
 2. Go back to Railway → Variables → find `ALLOWED_ORIGINS` and set it to your Railway URL (no trailing slash).
 3. Railway will redeploy one more time. This is the last one.
 4. Open your site and **log in with the ADMIN_EMAIL and ADMIN_PASSWORD** you set.
@@ -150,14 +150,14 @@ Save both outputs. The first is your **JWT_SECRET**, the second is your **ENCRYP
 
 ## Step 7 — Custom Domain (Optional)
 
-If you have your own domain (e.g. flyfishtech.com):
+If you have your own domain (e.g. tradilium.com):
 
 1. In Railway, go to your service → **Settings** → **Networking** → **Custom Domain**.
 2. Enter your domain. Railway will show you a CNAME record.
 3. Add that CNAME record in your domain registrar (GoDaddy, Namecheap, etc.).
 4. Update your `ALLOWED_ORIGINS` environment variable to include your domain:
    ```
-   ALLOWED_ORIGINS=https://flyfishtech.com,https://www.flyfishtech.com
+   ALLOWED_ORIGINS=https://tradilium.com,https://www.tradilium.com
    ```
 
 ---

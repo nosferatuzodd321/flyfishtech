@@ -109,46 +109,30 @@ export default function TopBar({
                   strokeLinecap="round"
                 />
               </svg>
-              <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-[9px] font-bold text-white flex items-center justify-center">
-                3
-              </span>
             </button>
             {notifOpen && (
               <div className="absolute right-0 mt-2 w-80 rounded-xl bg-bg-card border border-border shadow-xl overflow-hidden animate-scale-in">
-                <div className="px-4 py-3 border-b border-border flex items-center justify-between">
+                <div className="px-4 py-3 border-b border-border">
                   <div className="text-sm font-medium">Notifications</div>
-                  <button className="text-[11px] text-accent hover:underline">
-                    Mark all read
-                  </button>
                 </div>
-                <div className="max-h-80 overflow-y-auto divide-y divide-border/60">
-                  <NotifRow
-                    title="Trade closed · BTC"
-                    body="+$42.18 payout credited to your balance."
-                    time="2m ago"
-                    accent="accent"
-                  />
-                  <NotifRow
-                    title="Price alert · ETH"
-                    body="ETH crossed $3,200 — up 2.4% in the last hour."
-                    time="18m ago"
-                    accent="gold"
-                  />
-                  <NotifRow
-                    title="Support replied"
-                    body="We've answered your message about withdrawals."
-                    time="1h ago"
-                    accent="accent"
-                  />
-                  <NotifRow
-                    title="Login from new device"
-                    body="Safari on iPhone · New York, US"
-                    time="yesterday"
-                    accent="gray"
-                  />
-                </div>
-                <div className="px-4 py-2 border-t border-border bg-bg-raised/40 text-[11px] text-gray-500 text-center">
-                  Manage preferences in Account settings.
+                <div className="px-4 py-10 text-center">
+                  <div className="mx-auto w-10 h-10 rounded-full bg-bg-raised border border-border flex items-center justify-center text-gray-500 mb-2">
+                    <svg viewBox="0 0 24 24" fill="none" className="w-5 h-5">
+                      <path
+                        d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8z"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </div>
+                  <div className="text-sm text-gray-300 font-medium">
+                    You&apos;re all caught up
+                  </div>
+                  <div className="text-[11px] text-gray-500 mt-1">
+                    Trade and account updates will show up here.
+                  </div>
                 </div>
               </div>
             )}
@@ -289,35 +273,3 @@ function MenuLink({
   );
 }
 
-function NotifRow({
-  title,
-  body,
-  time,
-  accent,
-}: {
-  title: string;
-  body: string;
-  time: string;
-  accent: "accent" | "gold" | "gray";
-}) {
-  const dotCls =
-    accent === "accent"
-      ? "bg-accent"
-      : accent === "gold"
-        ? "bg-gold"
-        : "bg-gray-500";
-  return (
-    <button className="w-full text-left px-4 py-3 hover:bg-bg-hover transition-colors flex gap-3">
-      <span className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${dotCls}`} />
-      <div className="min-w-0 flex-1">
-        <div className="text-sm font-medium text-gray-100 truncate">
-          {title}
-        </div>
-        <div className="text-[11px] text-gray-400 leading-snug mt-0.5">
-          {body}
-        </div>
-        <div className="text-[10px] text-gray-500 mt-1">{time}</div>
-      </div>
-    </button>
-  );
-}

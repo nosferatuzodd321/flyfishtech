@@ -9,7 +9,7 @@ import { getClientIpFromHeaders } from "@/lib/ip";
 import { getCurrentUser } from "@/lib/auth";
 
 export const metadata: Metadata = {
-  title: "FlyFishTech",
+  title: "Tradilium",
   description: "Trade smart. Move fast.",
 };
 

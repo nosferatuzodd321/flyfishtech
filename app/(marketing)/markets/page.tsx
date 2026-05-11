@@ -3,7 +3,7 @@ import MarketsTable from "@/components/public/MarketsTable";
 import { fetchPrices } from "@/lib/prices";
 
 export const revalidate = 60;
-export const metadata = { title: "Markets · FlyFishTech" };
+export const metadata = { title: "Markets · Tradilium" };
 
 export default async function MarketsPage() {
   const { prices, source } = await fetchPrices();
@@ -12,7 +12,7 @@ export default async function MarketsPage() {
       <PageHeader
         eyebrow="Markets"
         title="Live crypto prices"
-        subtitle="Real-time pricing across the seven major assets you can trade on FlyFishTech."
+        subtitle="Real-time pricing across the seven major assets you can trade on Tradilium."
       />
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12">
         <MarketsTable initialPrices={prices} initialSource={source} />

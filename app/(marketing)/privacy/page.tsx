@@ -1,6 +1,6 @@
 import PageHeader from "@/components/public/PageHeader";
 
-export const metadata = { title: "Privacy Policy · FlyFishTech" };
+export const metadata = { title: "Privacy Policy · Tradilium" };
 
 export default function PrivacyPage() {
   return (
@@ -19,7 +19,7 @@ export default function PrivacyPage() {
           <p>
             We collect information you provide directly, including your name,
             email address, and hashed password. When you trade or transact on
-            FlyFishTech, we also record the details of those trades (coins,
+            Tradilium, we also record the details of those trades (coins,
             amounts, timestamps).
           </p>
           <p>
@@ -61,7 +61,7 @@ export default function PrivacyPage() {
           <ul className="list-disc pl-5 space-y-1.5">
             <li>With service providers who process data on our behalf under contract.</li>
             <li>When required by law, subpoena, or court order.</li>
-            <li>To protect the rights, property, or safety of FlyFishTech, our users, or the public.</li>
+            <li>To protect the rights, property, or safety of Tradilium, our users, or the public.</li>
           </ul>
         </Section>
 
@@ -70,10 +70,10 @@ export default function PrivacyPage() {
             You have the right to access, correct, or delete your personal
             information. To exercise these rights, contact us at{" "}
             <a
-              href="mailto:privacy@flyfishtech.com"
+              href="mailto:privacy@tradilium.com"
               className="text-accent hover:underline"
             >
-              privacy@flyfishtech.com
+              privacy@tradilium.com
             </a>
             .
           </p>
@@ -98,10 +98,10 @@ export default function PrivacyPage() {
           <p>
             Questions? Email{" "}
             <a
-              href="mailto:privacy@flyfishtech.com"
+              href="mailto:privacy@tradilium.com"
               className="text-accent hover:underline"
             >
-              privacy@flyfishtech.com
+              privacy@tradilium.com
             </a>
             .
           </p>

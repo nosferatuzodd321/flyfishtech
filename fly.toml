@@ -1,19 +1,19 @@
 # Fly.io deploy config. Run `fly launch` to create the app (it'll detect
-# this file), then `fly volumes create flyfishtech_data --size 3 --region bom`
+# this file), then `fly volumes create tradilium_data --size 3 --region bom`
 # to provision the persistent disk, then `fly deploy`.
 
-app = "flyfishtech"            # change to your chosen app name
+app = "tradilium"            # change to your chosen app name
 primary_region = "bom"          # Mumbai — closest to Indian users
 
 [env]
   NODE_ENV = "production"
   PORT = "3000"
-  DATABASE_URL = "file:/data/flyfishtech.db"
+  DATABASE_URL = "file:/data/tradilium.db"
   UPLOADS_DIR = "/data/uploads"
 
 # Persistent disk — survives deploys and restarts.
 [[mounts]]
-  source = "flyfishtech_data"
+  source = "tradilium_data"
   destination = "/data"
 
 [http_service]

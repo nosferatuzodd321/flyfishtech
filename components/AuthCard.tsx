@@ -47,7 +47,7 @@ export default function AuthCard({ mode }: { mode: "login" | "register" }) {
         return;
       }
       if (isRegister) {
-        show("Account created. Welcome to FlyFishTech.", "success");
+        show("Account created. Welcome to Tradilium.", "success");
       }
       router.push(data.isAdmin ? "/admin" : "/home");
       router.refresh();
@@ -314,7 +314,7 @@ export default function AuthCard({ mode }: { mode: "login" | "register" }) {
                 </>
               ) : (
                 <>
-                  New to FlyFishTech?{" "}
+                  New to Tradilium?{" "}
                   <Link href="/register" className="text-accent hover:underline">
                     Create an account
                   </Link>
@@ -509,7 +509,7 @@ function ReferralPanel({ isRegister }: { isRegister: boolean }) {
               </div>
             ))}
           </div>
-          <span>Join 180,000+ traders using FlyFishTech.</span>
+          <span>Join 180,000+ traders using Tradilium.</span>
         </div>
       </div>
     </div>

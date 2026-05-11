@@ -134,7 +134,7 @@ export default function Footer() {
         </div>
 
         <div className="mt-6 pt-6 border-t border-border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-gray-500">
-          <div>© {year} FlyFishTech. All rights reserved.</div>
+          <div>© {year} Tradilium. All rights reserved.</div>
           <div className="flex items-center gap-4">
             <span className="inline-flex items-center gap-1.5">
               <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
