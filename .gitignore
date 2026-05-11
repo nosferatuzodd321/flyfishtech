@@ -2,6 +2,7 @@
 node_modules/
 .next/
 out/
+*.tsbuildinfo
 
 # Local data — SQLite DB + uploaded files. NEVER commit.
 data/
