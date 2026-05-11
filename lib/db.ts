@@ -276,12 +276,32 @@ type Queryable = {
   query: (sql: string, values?: unknown[]) => Promise<pg.QueryResult>;
 };
 
+// Tables whose primary key is NOT an integer `id` column. Auto-appending
+// `RETURNING id` to inserts on these would produce invalid SQL.
+const TABLES_WITHOUT_ID = new Set([
+  "invitation_codes", // PK: code
+  "app_settings",     // PK: key
+  "blocked_ips",      // PK: ip
+]);
+
+function getInsertTable(sql: string): string | null {
+  const m = sql.match(/^\s*INSERT\s+INTO\s+"?(\w+)"?/i);
+  return m ? m[1].toLowerCase() : null;
+}
+
 function buildStatements(queryable: Queryable, rawSql: string): Statement {
   const pgSql = convertPlaceholders(rawSql.trim());
   // Auto-append RETURNING id for INSERT so lastInsertRowid works without
-  // touching every route that calls `.run()` after an insert.
-  const isInsert = /^\s*INSERT\s+/i.test(pgSql);
-  const runSql = isInsert
+  // touching every route that calls `.run()` after an insert — but skip
+  // tables that don't have an `id` column, and skip if the caller already
+  // wrote their own RETURNING clause.
+  const insertTable = getInsertTable(pgSql);
+  const alreadyHasReturning = /\bRETURNING\b/i.test(pgSql);
+  const wantsReturningId =
+    !!insertTable &&
+    !alreadyHasReturning &&
+    !TABLES_WITHOUT_ID.has(insertTable);
+  const runSql = wantsReturningId
     ? pgSql.replace(/;?\s*$/, "") + " RETURNING id"
     : pgSql;
 
@@ -298,7 +318,7 @@ function buildStatements(queryable: Queryable, rawSql: string): Statement {
       const r = await queryable.query(runSql, toArray(args));
       return {
         changes: r.rowCount ?? 0,
-        lastInsertRowid: isInsert ? Number(r.rows[0]?.id ?? 0) : 0,
+        lastInsertRowid: wantsReturningId ? Number(r.rows[0]?.id ?? 0) : 0,
       };
     },
   };
