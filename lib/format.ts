@@ -52,8 +52,15 @@ export function formatCompact(n: number): string {
   }).format(n);
 }
 
-export function formatDate(iso: string): string {
+function parseSafe(iso: string | null | undefined): Date | null {
+  if (!iso || typeof iso !== "string") return null;
   const d = new Date(iso.includes("Z") ? iso : iso.replace(" ", "T") + "Z");
+  return isNaN(d.getTime()) ? null : d;
+}
+
+export function formatDate(iso: string | null | undefined): string {
+  const d = parseSafe(iso);
+  if (!d) return "—";
   return d.toLocaleString("en-US", {
     month: "short",
     day: "numeric",
@@ -62,8 +69,9 @@ export function formatDate(iso: string): string {
   });
 }
 
-export function formatDateLong(iso: string): string {
-  const d = new Date(iso.includes("Z") ? iso : iso.replace(" ", "T") + "Z");
+export function formatDateLong(iso: string | null | undefined): string {
+  const d = parseSafe(iso);
+  if (!d) return "—";
   return d.toLocaleString("en-US", {
     year: "numeric",
     month: "long",

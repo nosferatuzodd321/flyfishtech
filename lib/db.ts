@@ -16,12 +16,23 @@ import bcrypt from "bcryptjs";
 // ── Type parsers — run once at module load ───────────────────────────────────
 // pg.types OIDs: 20 = INT8/BIGINT, 1114 = TIMESTAMP, 1184 = TIMESTAMPTZ
 pg.types.setTypeParser(20, (val: string) => parseInt(val, 10));
-pg.types.setTypeParser(1114, (val: string) =>
-  new Date(val.replace(" ", "T") + "Z").toISOString(),
-);
-pg.types.setTypeParser(1184, (val: string) =>
-  new Date(val.replace(" ", "T")).toISOString(),
-);
+
+/** Safely parse a Postgres timestamp string; returns null if invalid. */
+function safeParseTs(val: string | null, assumeUtc: boolean): string | null {
+  if (!val || typeof val !== "string") return null;
+  const normalised = assumeUtc
+    ? val.replace(" ", "T") + "Z"
+    : val.replace(" ", "T");
+  const d = new Date(normalised);
+  if (isNaN(d.getTime())) {
+    console.warn("[db] Invalid timestamp from pg:", val);
+    return null;
+  }
+  return d.toISOString();
+}
+
+pg.types.setTypeParser(1114, (val: string) => safeParseTs(val, true));
+pg.types.setTypeParser(1184, (val: string) => safeParseTs(val, false));
 
 // ── Pool singleton ────────────────────────────────────────────────────────────
 let _pool: pg.Pool | null = null;

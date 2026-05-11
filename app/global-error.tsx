@@ -3,7 +3,7 @@
 /**
  * Last-resort error boundary — catches errors in the root layout itself.
  * Next.js renders this with its own <html> and <body>, so it can't rely on
- * global providers (theme, toasts, etc.). Keep it minimal and self-contained.
+ * global providers (theme, toasts, etc.). Keep it minimal and self-contained.ffn
  */
 export default function GlobalError({
   error,
