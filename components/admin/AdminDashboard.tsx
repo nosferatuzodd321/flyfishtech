@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import TopBar from "../TopBar";
 import UsersTab from "./UsersTab";
+import TradesTab from "./TradesTab";
 import MessagesTab from "./MessagesTab";
 import InvitationCodesTab from "./InvitationCodesTab";
 import WithdrawalsTab from "./WithdrawalsTab";
@@ -11,6 +12,7 @@ import { formatUsd } from "@/lib/format";
 
 type Tab =
   | "users"
+  | "trades"
   | "messages"
   | "invitations"
   | "withdrawals"
@@ -99,6 +101,12 @@ export default function AdminDashboard({ adminName }: { adminName: string }) {
             label="Users"
           />
           <TabBtn
+            active={tab === "trades"}
+            onClick={() => setTab("trades")}
+            label="Trades"
+            badge={stats?.activeCount ?? 0}
+          />
+          <TabBtn
             active={tab === "messages"}
             onClick={() => setTab("messages")}
             label="Messages"
@@ -123,6 +131,8 @@ export default function AdminDashboard({ adminName }: { adminName: string }) {
 
         {tab === "users" ? (
           <UsersTab />
+        ) : tab === "trades" ? (
+          <TradesTab />
         ) : tab === "messages" ? (
           <MessagesTab onThreadsChanged={loadStats} />
         ) : tab === "withdrawals" ? (

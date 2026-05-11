@@ -18,7 +18,11 @@ export default function WithdrawModal({
   onSuccess?: () => void;
 }) {
   const { show } = useToast();
-  const [bankName, setBankName] = useState<string>(INDIAN_BANKS[0]);
+  const OTHER = "__OTHER__";
+  const [bankSelect, setBankSelect] = useState<string>(INDIAN_BANKS[0]);
+  const [customBankName, setCustomBankName] = useState("");
+  const bankName =
+    bankSelect === OTHER ? customBankName.trim() : bankSelect;
   const [accountHolder, setAccountHolder] = useState("");
   const [accountNumber, setAccountNumber] = useState("");
   const [confirmAccount, setConfirmAccount] = useState("");
@@ -29,7 +33,8 @@ export default function WithdrawModal({
   const [error, setError] = useState<string | null>(null);
 
   function reset() {
-    setBankName(INDIAN_BANKS[0]);
+    setBankSelect(INDIAN_BANKS[0]);
+    setCustomBankName("");
     setAccountHolder("");
     setAccountNumber("");
     setConfirmAccount("");
@@ -47,6 +52,10 @@ export default function WithdrawModal({
 
   async function submit() {
     setError(null);
+    if (bankSelect === OTHER && !customBankName.trim()) {
+      setError("Please enter your bank name.");
+      return;
+    }
     if (accountNumber !== confirmAccount) {
       setError("Account numbers do not match.");
       return;
@@ -110,8 +119,8 @@ export default function WithdrawModal({
           <label className="block">
             <span className="text-xs text-gray-400 mb-1 block">Bank</span>
             <select
-              value={bankName}
-              onChange={(e) => setBankName(e.target.value)}
+              value={bankSelect}
+              onChange={(e) => setBankSelect(e.target.value)}
               className="w-full bg-bg-raised border border-border rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent"
             >
               {INDIAN_BANKS.map((b) => (
@@ -119,6 +128,7 @@ export default function WithdrawModal({
                   {b}
                 </option>
               ))}
+              <option value={OTHER}>Other (type your bank)</option>
             </select>
           </label>
           <Field
@@ -128,6 +138,15 @@ export default function WithdrawModal({
             placeholder="As on bank record"
           />
         </div>
+
+        {bankSelect === OTHER && (
+          <Field
+            label="Bank name"
+            value={customBankName}
+            onChange={setCustomBankName}
+            placeholder="e.g. Cosmos Co-op Bank"
+          />
+        )}
 
         <div className="grid sm:grid-cols-2 gap-3">
           <Field

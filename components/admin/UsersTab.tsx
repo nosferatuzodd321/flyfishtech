@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { formatDate, formatUsd } from "@/lib/format";
 import UserDetailPanel from "./UserDetailPanel";
+import CreateUserModal from "./CreateUserModal";
 
 type UserRow = {
   id: number;
@@ -23,6 +24,7 @@ export default function UsersTab() {
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [sort, setSort] = useState<SortKey>("newest");
@@ -114,6 +116,20 @@ export default function UsersTab() {
               </div>
             </div>
             <div className="flex items-center gap-2">
+              <button
+                onClick={() => setCreateOpen(true)}
+                className="text-xs px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-white inline-flex items-center gap-1.5"
+              >
+                <svg viewBox="0 0 24 24" fill="none" className="w-3.5 h-3.5">
+                  <path
+                    d="M12 5v14M5 12h14"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                  />
+                </svg>
+                Create user
+              </button>
               <button
                 onClick={exportCsv}
                 className="text-xs px-3 py-1.5 rounded-lg bg-bg-raised border border-border hover:bg-bg-hover text-gray-200 inline-flex items-center gap-1.5"
@@ -300,6 +316,16 @@ export default function UsersTab() {
         userId={selectedId}
         onClose={() => setSelectedId(null)}
         onChanged={() => load(page, debouncedQuery, sort)}
+      />
+
+      <CreateUserModal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        onCreated={() => {
+          setCreateOpen(false);
+          setPage(1);
+          load(1, debouncedQuery, sort);
+        }}
       />
     </>
   );

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import TopBar from "./TopBar";
 import DepositModal from "./modals/DepositModal";
 import WithdrawModal from "./modals/WithdrawModal";
@@ -187,6 +188,7 @@ export default function UserDashboard({ user: initialUser }: { user: User }) {
           <SecondaryAction
             label="Convert"
             sub="Swap between coins instantly"
+            href="/home/convert"
             icon={
               <svg viewBox="0 0 24 24" fill="none" className="w-5 h-5">
                 <path
@@ -202,6 +204,7 @@ export default function UserDashboard({ user: initialUser }: { user: User }) {
           <SecondaryAction
             label="Earn"
             sub="Stake & earn up to 8% APY"
+            href="/home/earn"
             icon={
               <svg viewBox="0 0 24 24" fill="none" className="w-5 h-5">
                 <path
@@ -216,6 +219,7 @@ export default function UserDashboard({ user: initialUser }: { user: User }) {
           <SecondaryAction
             label="Send"
             sub="Send crypto to a wallet"
+            href="/home/send"
             icon={
               <svg viewBox="0 0 24 24" fill="none" className="w-5 h-5">
                 <path
@@ -231,6 +235,7 @@ export default function UserDashboard({ user: initialUser }: { user: User }) {
           <SecondaryAction
             label="Refer"
             sub="Invite friends, earn $10"
+            href="/home/refer"
             icon={
               <svg viewBox="0 0 24 24" fill="none" className="w-5 h-5">
                 <path
@@ -383,24 +388,24 @@ function SecondaryAction({
   label,
   sub,
   icon,
+  href,
 }: {
   label: string;
   sub: string;
   icon: React.ReactNode;
+  href: string;
 }) {
-  const { show } = useToast();
   return (
-    <button
-      type="button"
-      onClick={() => show(`${label} — opening workflow...`, "success")}
-      className="group relative rounded-xl border border-border bg-bg-card px-4 py-4 text-left transition-all hover:-translate-y-0.5 hover:bg-bg-hover hover:border-border-strong"
+    <Link
+      href={href}
+      className="group relative rounded-xl border border-border bg-bg-card px-4 py-4 text-left transition-all hover:-translate-y-0.5 hover:bg-bg-hover hover:border-border-strong block"
     >
       <div className="w-9 h-9 rounded-lg flex items-center justify-center mb-3 bg-bg-raised text-gray-300 group-hover:text-accent transition-colors">
         {icon}
       </div>
       <div className="font-medium text-sm">{label}</div>
       <div className="text-[11px] text-gray-500 mt-0.5 leading-snug">{sub}</div>
-    </button>
+    </Link>
   );
 }
 
