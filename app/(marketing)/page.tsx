@@ -34,7 +34,7 @@ function Hero({ authed, dashHref }: { authed: boolean; dashHref: string }) {
           <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
           Now live · Trade 7 major cryptocurrencies
         </div>
-        <h1 className="text-4xl sm:text-6xl font-semibold tracking-tight max-w-3xl mx-auto leading-tight">
+        <h1 className="text-4xl sm:text-6xl font-semibold tracking-tight max-w-3xl mx-auto uppercase leading-tight">
           Trade crypto smarter with{" "}
           <span className="bg-gradient-to-r from-accent to-accent-hover bg-clip-text text-transparent">
             FlyFishTech
@@ -87,7 +87,11 @@ function Hero({ authed, dashHref }: { authed: boolean; dashHref: string }) {
   );
 }
 
-function LivePricesStrip({ prices }: { prices: Awaited<ReturnType<typeof fetchPrices>>["prices"] }) {
+function LivePricesStrip({
+  prices,
+}: {
+  prices: Awaited<ReturnType<typeof fetchPrices>>["prices"];
+}) {
   return (
     <section className="max-w-6xl mx-auto px-4 sm:px-6 -mt-6 mb-20">
       <div className="gradient-border rounded-2xl bg-bg-card overflow-hidden">
@@ -96,10 +100,7 @@ function LivePricesStrip({ prices }: { prices: Awaited<ReturnType<typeof fetchPr
             <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
             <span className="text-sm font-medium">Live Markets</span>
           </div>
-          <Link
-            href="/markets"
-            className="text-xs text-accent hover:underline"
-          >
+          <Link href="/markets" className="text-xs text-accent hover:underline">
             View all →
           </Link>
         </div>
@@ -134,7 +135,12 @@ function LivePricesStrip({ prices }: { prices: Awaited<ReturnType<typeof fetchPr
                   <div className="text-[11px] text-gray-500">—</div>
                 )}
                 <div className="mt-2">
-                  <Sparkline points={p.sparkline} up={up} width={120} height={28} />
+                  <Sparkline
+                    points={p.sparkline}
+                    up={up}
+                    width={120}
+                    height={28}
+                  />
                 </div>
               </div>
             );
@@ -390,8 +396,8 @@ function CTA({ authed, dashHref }: { authed: boolean; dashHref: string }) {
             Ready to start trading?
           </h2>
           <p className="mt-3 text-gray-300 max-w-xl mx-auto">
-            Join thousands of traders using FlyFishTech to move faster and
-            trade smarter.
+            Join thousands of traders using FlyFishTech to move faster and trade
+            smarter.
           </p>
           <div className="mt-7 flex items-center justify-center gap-3 flex-wrap">
             {authed ? (
@@ -475,4 +481,3 @@ function Check() {
     </svg>
   );
 }
-
