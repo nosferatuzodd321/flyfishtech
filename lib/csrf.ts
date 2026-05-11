@@ -39,12 +39,27 @@ function allowedOriginsFromEnv(): string[] {
   return [url.replace(/\/$/, "")];
 }
 
+function getPublicOrigin(req: NextRequest): string {
+  // Behind Railway's (or any) reverse proxy, req.url is the internal URL
+  // (e.g. http://localhost:8080). Use forwarded headers to recover the
+  // real public origin the browser sees.
+  const forwardedHost = req.headers.get("x-forwarded-host");
+  const host = (forwardedHost || req.headers.get("host") || "").split(",")[0].trim();
+  if (host) {
+    const proto =
+      req.headers.get("x-forwarded-proto")?.split(",")[0].trim() ||
+      (host.startsWith("localhost") ? "http" : "https");
+    return `${proto}://${host}`;
+  }
+  return new URL(req.url).origin;
+}
+
 export function isCsrfSafe(req: NextRequest): boolean {
   if (SAFE_METHODS.has(req.method)) return true;
 
-  // Trust the request's own URL as a permitted origin — same-origin POSTs
+  // Trust the request's own public-facing origin — same-origin POSTs
   // back to ourselves should always work.
-  const selfOrigin = new URL(req.url).origin;
+  const selfOrigin = getPublicOrigin(req);
   const allow = new Set([selfOrigin, ...allowedOriginsFromEnv()]);
 
   const origin = req.headers.get("origin");
