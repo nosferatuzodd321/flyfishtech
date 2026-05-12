@@ -11,6 +11,7 @@ import { getCurrentUser } from "@/lib/auth";
 export const metadata: Metadata = {
   title: "Tradilium",
   description: "Trade smart. Move fast.",
+  manifest: "/manifest.json",
 };
 
 export default async function RootLayout({
@@ -36,6 +37,25 @@ export default async function RootLayout({
         <script
           // No-FOUC theme bootstrap. Runs before React hydrates.
           dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }}
+        />
+        <meta name="mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+        <meta name="apple-mobile-web-app-title" content="Tradilium" />
+        <meta name="theme-color" content="#14b8a6" />
+        <link rel="apple-touch-icon" href="/icon-192.png" />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function() {
+    navigator.serviceWorker.register('/sw.js').catch(function(e) {
+      console.warn('[sw] registration failed:', e);
+    });
+  });
+}
+`,
+          }}
         />
       </head>
       <body>

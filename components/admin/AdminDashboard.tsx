@@ -8,6 +8,7 @@ import MessagesTab from "./MessagesTab";
 import InvitationCodesTab from "./InvitationCodesTab";
 import WithdrawalsTab from "./WithdrawalsTab";
 import SettingsTab from "./SettingsTab";
+import PushSubscribeButton from "../PushSubscribeButton";
 import { formatUsd } from "@/lib/format";
 
 type Tab =
@@ -61,6 +62,7 @@ export default function AdminDashboard({ adminName }: { adminName: string }) {
               Manage users, trades, and support conversations.
             </p>
           </div>
+          <PushSubscribeButton />
         </div>
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">

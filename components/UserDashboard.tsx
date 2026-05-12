@@ -9,6 +9,8 @@ import WithdrawModal from "./modals/WithdrawModal";
 import SupportModal from "./modals/SupportModal";
 import TradesTabs from "./TradesTabs";
 import LivePricesPanel from "./LivePricesPanel";
+import WithdrawalsHistory from "./WithdrawalsHistory";
+import PushSubscribeButton from "./PushSubscribeButton";
 import { useToast } from "./Toast";
 import { formatUsd } from "@/lib/format";
 
@@ -256,6 +258,14 @@ export default function UserDashboard({ user: initialUser }: { user: User }) {
             <LivePricesPanel />
             <ReferCard />
           </div>
+        </div>
+
+        <div className="mt-6">
+          <WithdrawalsHistory />
+        </div>
+
+        <div className="mt-4 flex justify-end pb-2">
+          <PushSubscribeButton />
         </div>
       </main>
 

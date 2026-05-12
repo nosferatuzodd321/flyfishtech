@@ -163,6 +163,22 @@ async function runInit(pool: pg.Pool) {
       )
     `);
 
+    // Push notification subscriptions
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS push_subscriptions (
+        id         SERIAL PRIMARY KEY,
+        user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        endpoint   TEXT NOT NULL,
+        p256dh     TEXT NOT NULL,
+        auth       TEXT NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        UNIQUE(user_id, endpoint)
+      )
+    `);
+    await client.query(
+      "CREATE INDEX IF NOT EXISTS idx_push_subs_user ON push_subscriptions(user_id)"
+    );
+
     // Indexes
     const indexes = [
       "CREATE INDEX IF NOT EXISTS idx_trades_user       ON trades(user_id)",

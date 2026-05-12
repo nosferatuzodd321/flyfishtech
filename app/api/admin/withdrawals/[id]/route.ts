@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { requireAdmin } from "@/lib/auth";
 import { getDb, WithdrawalRow } from "@/lib/db";
 import { apiError, apiOk, handleAuthError } from "@/lib/api";
+import { notifyUser } from "@/lib/push";
 
 export async function POST(
   req: NextRequest,
@@ -39,6 +40,14 @@ export async function POST(
              WHERE id = ?`,
         )
         .run(note, wid);
+
+      // Notify the user — fire and forget.
+      notifyUser(db, row.user_id, {
+        title: "Withdrawal approved ✓",
+        body: `Your withdrawal of $${row.amount.toFixed(2)} has been approved.`,
+        url: "/home",
+        tag: "withdrawal",
+      }).catch(() => {});
     } else {
       // Reject — refund the user's balance.
       const tx = db.transaction(async (txDb) => {
@@ -54,6 +63,16 @@ export async function POST(
           .run(row.amount, row.user_id);
       });
       await tx();
+
+      // Notify the user — fire and forget.
+      notifyUser(db, row.user_id, {
+        title: "Withdrawal rejected",
+        body: note?.trim()
+          ? `Your withdrawal was rejected: ${note.trim().slice(0, 80)}`
+          : "Your withdrawal was rejected. Your balance has been refunded.",
+        url: "/home",
+        tag: "withdrawal",
+      }).catch(() => {});
     }
 
     return apiOk({ ok: true });

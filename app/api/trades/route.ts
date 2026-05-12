@@ -4,6 +4,7 @@ import { getDb, TradeRow } from "@/lib/db";
 import { apiError, apiOk, assertSiteOpen, handleAuthError } from "@/lib/api";
 import { rateLimitOrResponse } from "@/lib/ratelimit";
 import { isCsrfSafe } from "@/lib/csrf";
+import { notifyAdmins } from "@/lib/push";
 
 const ALLOWED_COINS = ["BTC", "ETH", "LTC", "XRP", "ADA", "SOL", "DOGE"];
 
@@ -129,6 +130,17 @@ export async function POST(req: NextRequest) {
       }
       if (msg === "USER_NOT_FOUND") return apiError("User not found", 404);
       throw e;
+    }
+
+    // Notify admins of the new trade — fire and forget.
+    if (trade) {
+      const t = trade as TradeRow;
+      notifyAdmins(db, {
+        title: `New trade — ${user.name}`,
+        body: `$${t.amount.toFixed(2)} on ${t.coin} ${t.side?.toUpperCase() ?? ""} ${t.leverage && t.leverage > 1 ? `${t.leverage}×` : ""}`.trim(),
+        url: "/admin",
+        tag: `trade-${user.id}`,
+      }).catch(() => {});
     }
 
     return apiOk({ trade });

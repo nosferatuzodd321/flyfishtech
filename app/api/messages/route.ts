@@ -6,6 +6,7 @@ import { rateLimitOrResponse } from "@/lib/ratelimit";
 import { ipGuardResponse } from "@/lib/blocked-ips";
 import { saveImage } from "@/lib/storage";
 import { isCsrfSafe } from "@/lib/csrf";
+import { notifyAdmins } from "@/lib/push";
 
 const GREETING = "Hi, how can we help you?";
 
@@ -99,6 +100,15 @@ export async function POST(req: NextRequest) {
     const message = await db
       .prepare("SELECT * FROM messages WHERE id = ?")
       .get<MessageRow>(result.lastInsertRowid);
+
+    // Notify all admins — fire and forget.
+    notifyAdmins(db, {
+      title: `Message from ${user.name}`,
+      body: text ? text.slice(0, 100) : "📎 Attachment",
+      url: "/admin",
+      tag: `msg-${user.id}`,
+    }).catch(() => {});
+
     return apiOk({ message });
   } catch (e) {
     return handleAuthError(e);

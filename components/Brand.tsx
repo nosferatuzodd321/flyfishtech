@@ -21,12 +21,19 @@ export default function Brand({
       >
         <svg viewBox="0 0 24 24" fill="none" className={`${dims.icon} text-white`}>
           <path
-            d="M4 12c4-6 12-6 16 0-4 6-12 6-16 0z"
+            d="M3 17L8.5 11L13 14L19.5 6.5"
             stroke="currentColor"
-            strokeWidth="2"
+            strokeWidth="2.2"
+            strokeLinecap="round"
             strokeLinejoin="round"
           />
-          <circle cx="15" cy="12" r="1.5" fill="currentColor" />
+          <path
+            d="M16 6h4v4"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
         </svg>
       </span>
       <span className={`${dims.text} font-semibold tracking-tight`}>
