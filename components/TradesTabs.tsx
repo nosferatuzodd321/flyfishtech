@@ -22,7 +22,7 @@ export default function TradesTabs({
   const closed = trades.filter((t) => t.status === "closed");
 
   return (
-    <div className="gradient-border rounded-2xl bg-bg-card">
+    <div className="gradient-border rounded-2xl bg-bg-card overflow-hidden">
       <div className="flex items-center gap-1 p-2 border-b border-border">
         <Tab
           active={tab === "active"}
@@ -39,7 +39,7 @@ export default function TradesTabs({
       </div>
 
       {loading ? (
-        <div className="p-10 text-center text-gray-500 text-sm">Loading...</div>
+        <div className="p-10 text-center text-gray-500 text-sm">Loading…</div>
       ) : tab === "active" ? (
         <ActiveTable trades={active} />
       ) : (
@@ -87,158 +87,253 @@ function Empty({ text }: { text: string }) {
   );
 }
 
+// ── Active trades ─────────────────────────────────────────────────────────────
+
 function ActiveTable({ trades }: { trades: Trade[] }) {
   if (trades.length === 0)
-    return <Empty text="No active trades. Start one from the Trade button above." />;
+    return (
+      <Empty text="No active trades. Start one from the Trade button above." />
+    );
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="text-left text-xs uppercase tracking-wider text-gray-500 border-b border-border">
-            <th className="px-5 py-3 font-medium">Coin</th>
-            <th className="px-5 py-3 font-medium">Side</th>
-            <th className="px-5 py-3 font-medium">Amount</th>
-            <th className="px-5 py-3 font-medium">Lev.</th>
-            <th className="px-5 py-3 font-medium">Started</th>
-            <th className="px-5 py-3 font-medium text-right">Status</th>
-          </tr>
-        </thead>
-        <tbody>
-          {trades.map((t) => (
-            <tr
-              key={t.id}
-              className="border-b border-border/60 last:border-0 hover:bg-bg-hover/50 transition-colors"
-            >
-              <td className="px-5 py-4">
-                <CoinBadge coin={t.coin} />
-              </td>
-              <td className="px-5 py-4">
-                <SidePill side={t.side} />
-              </td>
-              <td className="px-5 py-4 font-medium">{formatUsd(t.amount)}</td>
-              <td className="px-5 py-4 text-gray-300 font-mono">
-                {t.leverage ? `${t.leverage}×` : "—"}
-              </td>
-              <td className="px-5 py-4 text-gray-400">
-                {formatDate(t.started_at)}
-              </td>
-              <td className="px-5 py-4 text-right">
-                <StatusPill status="ongoing" />
-              </td>
+    <>
+      {/* Mobile card list */}
+      <ul className="sm:hidden divide-y divide-border/60">
+        {trades.map((t) => (
+          <li key={t.id} className="px-4 py-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <CoinBadge coin={t.coin} />
+              <StatusPill status="ongoing" />
+            </div>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <SidePill side={t.side} />
+              <span className="text-sm font-semibold">{formatUsd(t.amount)}</span>
+              {t.leverage && t.leverage > 1 && (
+                <span className="text-xs text-gray-400 font-mono bg-bg-raised border border-border px-1.5 py-0.5 rounded">
+                  {t.leverage}×
+                </span>
+              )}
+            </div>
+            <div className="mt-1.5 text-xs text-gray-500">
+              {formatDate(t.started_at)}
+            </div>
+          </li>
+        ))}
+      </ul>
+
+      {/* Desktop table */}
+      <div className="hidden sm:block overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-left text-xs uppercase tracking-wider text-gray-500 border-b border-border">
+              <th className="px-5 py-3 font-medium">Coin</th>
+              <th className="px-5 py-3 font-medium">Side</th>
+              <th className="px-5 py-3 font-medium">Amount</th>
+              <th className="px-5 py-3 font-medium">Lev.</th>
+              <th className="px-5 py-3 font-medium">Started</th>
+              <th className="px-5 py-3 font-medium text-right">Status</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody>
+            {trades.map((t) => (
+              <tr
+                key={t.id}
+                className="border-b border-border/60 last:border-0 hover:bg-bg-hover/50 transition-colors"
+              >
+                <td className="px-5 py-4">
+                  <CoinBadge coin={t.coin} />
+                </td>
+                <td className="px-5 py-4">
+                  <SidePill side={t.side} />
+                </td>
+                <td className="px-5 py-4 font-medium">{formatUsd(t.amount)}</td>
+                <td className="px-5 py-4 text-gray-300 font-mono">
+                  {t.leverage ? `${t.leverage}×` : "—"}
+                </td>
+                <td className="px-5 py-4 text-gray-400">
+                  {formatDate(t.started_at)}
+                </td>
+                <td className="px-5 py-4 text-right">
+                  <StatusPill status="ongoing" />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }
+
+// ── Closed trades ─────────────────────────────────────────────────────────────
 
 function ClosedTable({ trades }: { trades: Trade[] }) {
   const [expandedId, setExpandedId] = useState<number | null>(null);
   if (trades.length === 0) return <Empty text="No closed trades yet." />;
 
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="text-left text-xs uppercase tracking-wider text-gray-500 border-b border-border">
-            <th className="px-5 py-3 font-medium">Coin</th>
-            <th className="px-5 py-3 font-medium">Side</th>
-            <th className="px-5 py-3 font-medium">Invested</th>
-            <th className="px-5 py-3 font-medium">Return</th>
-            <th className="px-5 py-3 font-medium">P&amp;L</th>
-            <th className="px-5 py-3 font-medium">Closed</th>
-            <th className="px-5 py-3" />
-          </tr>
-        </thead>
-        <tbody>
-          {trades.map((t) => {
-            const profit = (t.payout ?? 0) - t.amount;
-            const mult = t.multiplier ?? 1;
-            const pctChange = (mult - 1) * 100;
-            const win = profit > 0;
-            const loss = profit < 0;
-            const expanded = expandedId === t.id;
-            return (
-              <FragmentRow key={t.id}>
-                <tr
-                  onClick={() => setExpandedId(expanded ? null : t.id)}
-                  className={`border-b border-border/60 cursor-pointer transition-colors ${
-                    expanded ? "bg-bg-hover/40" : "hover:bg-bg-hover/50"
-                  }`}
-                >
-                  <td className="px-5 py-4">
-                    <CoinBadge coin={t.coin} />
-                  </td>
-                  <td className="px-5 py-4">
-                    <SidePill side={t.side} />
-                  </td>
-                  <td className="px-5 py-4 text-gray-300">
-                    {formatUsd(t.amount)}
-                  </td>
-                  <td className="px-5 py-4">
-                    <span
-                      className={`px-2 py-0.5 rounded text-xs font-semibold font-mono ${
-                        win
-                          ? "bg-accent/15 text-accent border border-accent/30"
-                          : loss
-                            ? "bg-red-500/10 text-red-400 border border-red-500/30"
-                            : "bg-bg-raised text-gray-400 border border-border"
-                      }`}
-                    >
-                      {pctChange >= 0 ? "+" : ""}
-                      {pctChange.toFixed(1)}%
-                    </span>
-                  </td>
-                  <td className="px-5 py-4">
-                    <div className="font-medium">{formatUsd(t.payout ?? 0)}</div>
-                    <div
-                      className={`text-xs ${
-                        profit >= 0 ? "text-accent" : "text-red-400"
-                      }`}
-                    >
-                      {profit >= 0 ? "+" : ""}
-                      {formatUsd(profit)}
-                    </div>
-                  </td>
-                  <td className="px-5 py-4 text-gray-400">
-                    {t.closed_at ? formatDate(t.closed_at) : "-"}
-                  </td>
-                  <td className="px-5 py-4 text-gray-500">
-                    <svg
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      className={`w-4 h-4 transition-transform ${expanded ? "rotate-180" : ""}`}
-                    >
-                      <path
-                        d="M6 9l6 6 6-6"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
-                  </td>
-                </tr>
-                {expanded && (
-                  <tr className="border-b border-border/60 bg-bg-raised/40">
-                    <td colSpan={7} className="px-5 py-4">
-                      <ClosedDetail trade={t} />
+    <>
+      {/* Mobile card list */}
+      <ul className="sm:hidden divide-y divide-border/60">
+        {trades.map((t) => {
+          const profit = (t.payout ?? 0) - t.amount;
+          const mult = t.multiplier ?? 1;
+          const pctChange = (mult - 1) * 100;
+          const win = profit > 0;
+          const loss = profit < 0;
+          const expanded = expandedId === t.id;
+
+          return (
+            <li key={t.id}>
+              <button
+                onClick={() => setExpandedId(expanded ? null : t.id)}
+                className={`w-full text-left px-4 py-3.5 transition-colors ${
+                  expanded ? "bg-bg-hover/40" : "hover:bg-bg-hover/30"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <CoinBadge coin={t.coin} />
+                  <span
+                    className={`text-sm font-semibold ${
+                      win ? "text-accent" : loss ? "text-red-400" : "text-gray-300"
+                    }`}
+                  >
+                    {profit >= 0 ? "+" : ""}
+                    {formatUsd(profit)}
+                  </span>
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <SidePill side={t.side} />
+                  <span className="text-xs text-gray-400">
+                    {formatUsd(t.amount)} invested
+                  </span>
+                  <span
+                    className={`text-xs font-mono px-1.5 py-0.5 rounded border ${
+                      win
+                        ? "bg-accent/15 text-accent border-accent/30"
+                        : loss
+                          ? "bg-red-500/10 text-red-400 border-red-500/30"
+                          : "bg-bg-raised text-gray-400 border-border"
+                    }`}
+                  >
+                    {pctChange >= 0 ? "+" : ""}
+                    {pctChange.toFixed(1)}%
+                  </span>
+                </div>
+                <div className="mt-1.5 text-xs text-gray-500">
+                  Closed {t.closed_at ? formatDate(t.closed_at) : "—"}
+                </div>
+              </button>
+
+              {expanded && (
+                <div className="px-4 pb-4 bg-bg-raised/30">
+                  <ClosedDetail trade={t} />
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+
+      {/* Desktop table */}
+      <div className="hidden sm:block overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-left text-xs uppercase tracking-wider text-gray-500 border-b border-border">
+              <th className="px-5 py-3 font-medium">Coin</th>
+              <th className="px-5 py-3 font-medium">Side</th>
+              <th className="px-5 py-3 font-medium">Invested</th>
+              <th className="px-5 py-3 font-medium">Return</th>
+              <th className="px-5 py-3 font-medium">P&amp;L</th>
+              <th className="px-5 py-3 font-medium">Closed</th>
+              <th className="px-5 py-3" />
+            </tr>
+          </thead>
+          <tbody>
+            {trades.map((t) => {
+              const profit = (t.payout ?? 0) - t.amount;
+              const mult = t.multiplier ?? 1;
+              const pctChange = (mult - 1) * 100;
+              const win = profit > 0;
+              const loss = profit < 0;
+              const expanded = expandedId === t.id;
+              return (
+                <FragmentRow key={t.id}>
+                  <tr
+                    onClick={() => setExpandedId(expanded ? null : t.id)}
+                    className={`border-b border-border/60 cursor-pointer transition-colors ${
+                      expanded ? "bg-bg-hover/40" : "hover:bg-bg-hover/50"
+                    }`}
+                  >
+                    <td className="px-5 py-4">
+                      <CoinBadge coin={t.coin} />
+                    </td>
+                    <td className="px-5 py-4">
+                      <SidePill side={t.side} />
+                    </td>
+                    <td className="px-5 py-4 text-gray-300">
+                      {formatUsd(t.amount)}
+                    </td>
+                    <td className="px-5 py-4">
+                      <span
+                        className={`px-2 py-0.5 rounded text-xs font-semibold font-mono ${
+                          win
+                            ? "bg-accent/15 text-accent border border-accent/30"
+                            : loss
+                              ? "bg-red-500/10 text-red-400 border border-red-500/30"
+                              : "bg-bg-raised text-gray-400 border border-border"
+                        }`}
+                      >
+                        {pctChange >= 0 ? "+" : ""}
+                        {pctChange.toFixed(1)}%
+                      </span>
+                    </td>
+                    <td className="px-5 py-4">
+                      <div className="font-medium">{formatUsd(t.payout ?? 0)}</div>
+                      <div
+                        className={`text-xs ${
+                          profit >= 0 ? "text-accent" : "text-red-400"
+                        }`}
+                      >
+                        {profit >= 0 ? "+" : ""}
+                        {formatUsd(profit)}
+                      </div>
+                    </td>
+                    <td className="px-5 py-4 text-gray-400">
+                      {t.closed_at ? formatDate(t.closed_at) : "—"}
+                    </td>
+                    <td className="px-5 py-4 text-gray-500">
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        className={`w-4 h-4 transition-transform ${expanded ? "rotate-180" : ""}`}
+                      >
+                        <path
+                          d="M6 9l6 6 6-6"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
                     </td>
                   </tr>
-                )}
-              </FragmentRow>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
+                  {expanded && (
+                    <tr className="border-b border-border/60 bg-bg-raised/40">
+                      <td colSpan={7} className="px-5 py-4">
+                        <ClosedDetail trade={t} />
+                      </td>
+                    </tr>
+                  )}
+                </FragmentRow>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }
 
-// Wrapper that lets us return adjacent rows from a map without breaking
-// table semantics. React.Fragment doesn't work with `key` on a single row,
-// but two siblings inside a Fragment do.
 function FragmentRow({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
@@ -317,14 +412,13 @@ function DetailCell({
 }
 
 function toIso(s: string): string {
-  // SQLite emits "2026-01-02 15:04:05" — make it parseable as UTC.
   return s.includes("Z") ? s : s.replace(" ", "T") + "Z";
 }
 
 function CoinBadge({ coin }: { coin: string }) {
   return (
     <div className="flex items-center gap-2">
-      <div className="w-7 h-7 rounded-full bg-bg-raised border border-border flex items-center justify-center text-[10px] font-semibold text-accent">
+      <div className="w-7 h-7 rounded-full bg-bg-raised border border-border flex items-center justify-center text-[10px] font-semibold text-accent shrink-0">
         {coin}
       </div>
       <span className="font-medium">{coin}</span>

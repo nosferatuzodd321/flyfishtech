@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import Brand from "./Brand";
 import { ThemeToggle } from "./ThemeProvider";
+import { formatDate } from "@/lib/format";
 
 const LINKS = [
   { href: "/home", label: "Dashboard" },
@@ -12,6 +13,16 @@ const LINKS = [
   { href: "/home/account", label: "Account" },
   { href: "/faq", label: "Help" },
 ];
+
+const LS_KEY = "tradilium_notif_seen_at";
+
+type WithdrawalNotif = {
+  id: number;
+  amount: number;
+  status: "approved" | "rejected";
+  note: string | null;
+  processed_at: string;
+};
 
 export default function TopBar({
   userName,
@@ -25,8 +36,56 @@ export default function TopBar({
   const [menuOpen, setMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [notifs, setNotifs] = useState<WithdrawalNotif[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+
   const profileRef = useRef<HTMLDivElement | null>(null);
   const notifRef = useRef<HTMLDivElement | null>(null);
+
+  // Fetch withdrawal status notifications for regular users
+  useEffect(() => {
+    if (badge) return; // admins don't need this
+    (async () => {
+      try {
+        const res = await fetch("/api/withdrawals");
+        if (!res.ok) return;
+        const { withdrawals } = await res.json();
+        const processed: WithdrawalNotif[] = (withdrawals as {
+          id: number;
+          amount: number;
+          status: string;
+          note: string | null;
+          processed_at: string | null;
+        }[])
+          .filter((w) => w.status !== "pending" && w.processed_at)
+          .map((w) => ({
+            id: w.id,
+            amount: w.amount,
+            status: w.status as "approved" | "rejected",
+            note: w.note,
+            processed_at: w.processed_at!,
+          }))
+          .sort(
+            (a, b) =>
+              new Date(b.processed_at).getTime() -
+              new Date(a.processed_at).getTime(),
+          )
+          .slice(0, 10);
+
+        setNotifs(processed);
+
+        // Count unread: processed after last "seen" timestamp
+        const seenAt = localStorage.getItem(LS_KEY);
+        const seenTime = seenAt ? new Date(seenAt).getTime() : 0;
+        const unread = processed.filter(
+          (n) => new Date(n.processed_at).getTime() > seenTime,
+        ).length;
+        setUnreadCount(unread);
+      } catch {
+        // ignore
+      }
+    })();
+  }, [badge]);
 
   useEffect(() => {
     function onClick(e: MouseEvent) {
@@ -43,6 +102,13 @@ export default function TopBar({
     document.addEventListener("mousedown", onClick);
     return () => document.removeEventListener("mousedown", onClick);
   }, []);
+
+  function openNotif() {
+    setNotifOpen((o) => !o);
+    // Mark all as seen
+    localStorage.setItem(LS_KEY, new Date().toISOString());
+    setUnreadCount(0);
+  }
 
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -90,7 +156,7 @@ export default function TopBar({
 
           <div className="relative" ref={notifRef}>
             <button
-              onClick={() => setNotifOpen((o) => !o)}
+              onClick={openNotif}
               className="relative p-2 rounded-lg border border-border bg-bg-raised hover:bg-bg-hover text-gray-300 transition-colors"
               aria-label="Notifications"
             >
@@ -109,31 +175,101 @@ export default function TopBar({
                   strokeLinecap="round"
                 />
               </svg>
+              {unreadCount > 0 && (
+                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-accent text-white text-[9px] font-bold flex items-center justify-center">
+                  {unreadCount > 9 ? "9+" : unreadCount}
+                </span>
+              )}
             </button>
+
             {notifOpen && (
-              <div className="absolute right-0 mt-2 w-80 rounded-xl bg-bg-card border border-border shadow-xl overflow-hidden animate-scale-in">
+              <div className="fixed sm:absolute inset-x-2 sm:inset-x-auto sm:right-0 top-[68px] sm:top-auto sm:mt-2 w-auto sm:w-80 rounded-xl bg-bg-card border border-border shadow-xl overflow-hidden animate-scale-in z-50">
                 <div className="px-4 py-3 border-b border-border">
                   <div className="text-sm font-medium">Notifications</div>
                 </div>
-                <div className="px-4 py-10 text-center">
-                  <div className="mx-auto w-10 h-10 rounded-full bg-bg-raised border border-border flex items-center justify-center text-gray-500 mb-2">
-                    <svg viewBox="0 0 24 24" fill="none" className="w-5 h-5">
-                      <path
-                        d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8z"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
+
+                {notifs.length === 0 ? (
+                  <div className="px-4 py-10 text-center">
+                    <div className="mx-auto w-10 h-10 rounded-full bg-bg-raised border border-border flex items-center justify-center text-gray-500 mb-2">
+                      <svg viewBox="0 0 24 24" fill="none" className="w-5 h-5">
+                        <path
+                          d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8z"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                    </div>
+                    <div className="text-sm text-gray-300 font-medium">
+                      You&apos;re all caught up
+                    </div>
+                    <div className="text-[11px] text-gray-500 mt-1">
+                      Withdrawal updates will show up here.
+                    </div>
                   </div>
-                  <div className="text-sm text-gray-300 font-medium">
-                    You&apos;re all caught up
-                  </div>
-                  <div className="text-[11px] text-gray-500 mt-1">
-                    Trade and account updates will show up here.
-                  </div>
-                </div>
+                ) : (
+                  <ul className="max-h-80 overflow-y-auto divide-y divide-border/60">
+                    {notifs.map((n) => (
+                      <li key={n.id} className="px-4 py-3">
+                        <div className="flex items-start gap-2.5">
+                          <div
+                            className={`mt-0.5 w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${
+                              n.status === "approved"
+                                ? "bg-accent/15 text-accent"
+                                : "bg-red-500/15 text-red-400"
+                            }`}
+                          >
+                            {n.status === "approved" ? (
+                              <svg viewBox="0 0 24 24" fill="none" className="w-3.5 h-3.5">
+                                <path
+                                  d="M20 6L9 17l-5-5"
+                                  stroke="currentColor"
+                                  strokeWidth="2.5"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                />
+                              </svg>
+                            ) : (
+                              <svg viewBox="0 0 24 24" fill="none" className="w-3.5 h-3.5">
+                                <path
+                                  d="M18 6L6 18M6 6l12 12"
+                                  stroke="currentColor"
+                                  strokeWidth="2.5"
+                                  strokeLinecap="round"
+                                />
+                              </svg>
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="text-sm font-medium">
+                              Withdrawal{" "}
+                              <span
+                                className={
+                                  n.status === "approved"
+                                    ? "text-accent"
+                                    : "text-red-400"
+                                }
+                              >
+                                {n.status}
+                              </span>
+                            </div>
+                            <div className="text-xs text-gray-400 mt-0.5">
+                              ${n.amount.toFixed(2)} ·{" "}
+                              {formatDate(n.processed_at)}
+                            </div>
+                            {n.status === "rejected" && n.note?.trim() && (
+                              <div className="text-[11px] text-gray-500 mt-1 leading-relaxed">
+                                {n.note.trim().slice(0, 80)}
+                                {n.note.length > 80 ? "…" : ""}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             )}
           </div>
@@ -272,4 +408,3 @@ function MenuLink({
     </Link>
   );
 }
-
