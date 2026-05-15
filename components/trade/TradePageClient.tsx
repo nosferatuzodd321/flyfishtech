@@ -19,7 +19,7 @@ const COINS = [
   { symbol: "DOGE", name: "Dogecoin", tint: "#c2a633" },
 ];
 
-const TIMEFRAMES = ["1H", "4H", "1D", "1W", "1M"] as const;
+const TIMEFRAMES = ["1m", "2m", "3m", "5m", "10m", "15m", "30m", "1H", "4H", "1D", "1W", "1M"] as const;
 type Timeframe = (typeof TIMEFRAMES)[number];
 type OrderType = "market" | "limit" | "stop";
 type Side = "buy" | "sell";
@@ -222,23 +222,30 @@ export default function TradePageClient({ balance: initialBalance }: { balance: 
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_300px] xl:grid-cols-[1fr_280px_320px] gap-4">
         {/* Chart */}
         <div className="gradient-border rounded-2xl bg-bg-card overflow-hidden">
-          <div className="px-4 py-3 border-b border-border flex items-center justify-between gap-3 flex-wrap">
-            <div className="flex items-center gap-1">
-              {TIMEFRAMES.map((tf) => (
-                <button
-                  key={tf}
-                  onClick={() => setTimeframe(tf)}
-                  className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors ${
-                    timeframe === tf
-                      ? "bg-accent text-white"
-                      : "text-gray-400 hover:text-gray-100 hover:bg-bg-raised"
-                  }`}
-                >
-                  {tf}
-                </button>
+          <div className="px-4 py-3 border-b border-border flex items-center gap-3">
+            {/* Scrollable timeframe strip */}
+            <div className="flex items-center gap-0.5 overflow-x-auto scrollbar-none flex-1 min-w-0">
+              {TIMEFRAMES.map((tf, i) => (
+                <>
+                  {/* Divider between minute and hour groups */}
+                  {tf === "1H" && (
+                    <span key="div" className="w-px h-4 bg-border mx-1 shrink-0" />
+                  )}
+                  <button
+                    key={tf}
+                    onClick={() => setTimeframe(tf)}
+                    className={`shrink-0 px-2.5 py-1 text-xs font-medium rounded-md transition-colors ${
+                      timeframe === tf
+                        ? "bg-accent text-white"
+                        : "text-gray-400 hover:text-gray-100 hover:bg-bg-raised"
+                    }`}
+                  >
+                    {tf}
+                  </button>
+                </>
               ))}
             </div>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1 shrink-0">
               <ChartIconBtn label="Indicators" />
               <ChartIconBtn label="Fullscreen" />
             </div>

@@ -24,6 +24,39 @@ type WithdrawalNotif = {
   processed_at: string;
 };
 
+/** Soft two-tone ding using Web Audio API — no file needed. */
+function playNotifSound() {
+  try {
+    const ctx = new AudioContext();
+    function tone(freq: number, start: number, dur: number, vol: number) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, ctx.currentTime + start);
+      gain.gain.setValueAtTime(0, ctx.currentTime + start);
+      gain.gain.linearRampToValueAtTime(vol, ctx.currentTime + start + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + start + dur);
+      osc.start(ctx.currentTime + start);
+      osc.stop(ctx.currentTime + start + dur);
+    }
+    tone(880, 0, 0.25, 0.35);   // high note
+    tone(660, 0.18, 0.35, 0.25); // lower follow-up
+  } catch {
+    // AudioContext blocked or unavailable — silently skip
+  }
+}
+
+/** Pulse haptic feedback on devices that support it. */
+function vibrate() {
+  try {
+    if ("vibrate" in navigator) navigator.vibrate([120, 60, 120]);
+  } catch {
+    // ignore
+  }
+}
+
 export default function TopBar({
   userName,
   badge,
@@ -41,22 +74,27 @@ export default function TopBar({
 
   const profileRef = useRef<HTMLDivElement | null>(null);
   const notifRef = useRef<HTMLDivElement | null>(null);
+  // Track previous unread count so we can detect increases and trigger sound.
+  const prevUnreadRef = useRef(0);
 
-  // Fetch withdrawal status notifications for regular users
+  // ── Notification polling (users only) ──────────────────────────────────────
   useEffect(() => {
-    if (badge) return; // admins don't need this
-    (async () => {
+    if (badge) return; // admins use browser push; no in-app badge needed
+
+    async function fetchNotifs() {
       try {
         const res = await fetch("/api/withdrawals");
         if (!res.ok) return;
-        const { withdrawals } = await res.json();
-        const processed: WithdrawalNotif[] = (withdrawals as {
+        const data = await res.json();
+        const withdrawals: {
           id: number;
           amount: number;
           status: string;
           note: string | null;
           processed_at: string | null;
-        }[])
+        }[] = data.withdrawals ?? [];
+
+        const processed: WithdrawalNotif[] = withdrawals
           .filter((w) => w.status !== "pending" && w.processed_at)
           .map((w) => ({
             id: w.id,
@@ -74,30 +112,42 @@ export default function TopBar({
 
         setNotifs(processed);
 
-        // Count unread: processed after last "seen" timestamp
         const seenAt = localStorage.getItem(LS_KEY);
         const seenTime = seenAt ? new Date(seenAt).getTime() : 0;
         const unread = processed.filter(
           (n) => new Date(n.processed_at).getTime() > seenTime,
         ).length;
-        setUnreadCount(unread);
+
+        setUnreadCount((prev) => {
+          // New notifications arrived since last poll → alert the user.
+          if (unread > prev && prev >= 0) {
+            // Only fire sound/vibrate if we've polled at least once already
+            // (i.e., this isn't the initial load where prev is 0 but so is unread).
+            if (unread > prevUnreadRef.current && prevUnreadRef.current >= 0) {
+              playNotifSound();
+              vibrate();
+            }
+          }
+          prevUnreadRef.current = unread;
+          return unread;
+        });
       } catch {
-        // ignore
+        // network hiccup — ignore, will retry next interval
       }
-    })();
+    }
+
+    fetchNotifs(); // immediate first load
+    const id = setInterval(fetchNotifs, 20_000); // poll every 20 s
+    return () => clearInterval(id);
   }, [badge]);
 
+  // ── Click-outside to close dropdowns ──────────────────────────────────────
   useEffect(() => {
     function onClick(e: MouseEvent) {
-      if (
-        profileRef.current &&
-        !profileRef.current.contains(e.target as Node)
-      ) {
+      if (profileRef.current && !profileRef.current.contains(e.target as Node))
         setProfileOpen(false);
-      }
-      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
+      if (notifRef.current && !notifRef.current.contains(e.target as Node))
         setNotifOpen(false);
-      }
     }
     document.addEventListener("mousedown", onClick);
     return () => document.removeEventListener("mousedown", onClick);
@@ -105,9 +155,10 @@ export default function TopBar({
 
   function openNotif() {
     setNotifOpen((o) => !o);
-    // Mark all as seen
+    // Mark everything as seen
     localStorage.setItem(LS_KEY, new Date().toISOString());
     setUnreadCount(0);
+    prevUnreadRef.current = 0;
   }
 
   async function logout() {
@@ -121,6 +172,7 @@ export default function TopBar({
   return (
     <header className="sticky top-0 z-30 backdrop-blur-lg bg-bg/80 border-b border-border">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+        {/* Left: brand */}
         <div className="flex items-center gap-2">
           <Brand />
           {badge && (
@@ -130,6 +182,7 @@ export default function TopBar({
           )}
         </div>
 
+        {/* Centre: nav links (desktop, users only) */}
         {!badge && (
           <nav className="hidden md:flex items-center gap-1">
             {LINKS.map((l) => {
@@ -151,9 +204,11 @@ export default function TopBar({
           </nav>
         )}
 
+        {/* Right: controls */}
         <div className="flex items-center gap-2">
           <ThemeToggle className="hidden sm:inline-flex" />
 
+          {/* Notification bell */}
           <div className="relative" ref={notifRef}>
             <button
               onClick={openNotif}
@@ -176,16 +231,22 @@ export default function TopBar({
                 />
               </svg>
               {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-accent text-white text-[9px] font-bold flex items-center justify-center">
+                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-accent text-white text-[9px] font-bold flex items-center justify-center animate-pulse">
                   {unreadCount > 9 ? "9+" : unreadCount}
                 </span>
               )}
             </button>
 
+            {/* Dropdown — fixed full-width on mobile, absolute on sm+ */}
             {notifOpen && (
               <div className="fixed sm:absolute inset-x-2 sm:inset-x-auto sm:right-0 top-[68px] sm:top-auto sm:mt-2 w-auto sm:w-80 rounded-xl bg-bg-card border border-border shadow-xl overflow-hidden animate-scale-in z-50">
-                <div className="px-4 py-3 border-b border-border">
+                <div className="px-4 py-3 border-b border-border flex items-center justify-between">
                   <div className="text-sm font-medium">Notifications</div>
+                  {notifs.length > 0 && (
+                    <span className="text-[10px] text-gray-500">
+                      Withdrawal updates
+                    </span>
+                  )}
                 </div>
 
                 {notifs.length === 0 ? (
@@ -259,9 +320,8 @@ export default function TopBar({
                               {formatDate(n.processed_at)}
                             </div>
                             {n.status === "rejected" && n.note?.trim() && (
-                              <div className="text-[11px] text-gray-500 mt-1 leading-relaxed">
-                                {n.note.trim().slice(0, 80)}
-                                {n.note.length > 80 ? "…" : ""}
+                              <div className="text-[11px] text-gray-500 mt-1 leading-relaxed line-clamp-2">
+                                {n.note.trim()}
                               </div>
                             )}
                           </div>
@@ -274,6 +334,7 @@ export default function TopBar({
             )}
           </div>
 
+          {/* Profile */}
           <div className="relative" ref={profileRef}>
             <button
               onClick={() => setProfileOpen((o) => !o)}
@@ -285,7 +346,11 @@ export default function TopBar({
               <span className="hidden sm:inline text-sm text-gray-300 max-w-[120px] truncate">
                 {userName}
               </span>
-              <svg viewBox="0 0 24 24" fill="none" className="w-3.5 h-3.5 text-gray-500">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                className="w-3.5 h-3.5 text-gray-500"
+              >
                 <path
                   d="M6 9l6 6 6-6"
                   stroke="currentColor"
@@ -295,6 +360,7 @@ export default function TopBar({
                 />
               </svg>
             </button>
+
             {profileOpen && (
               <div className="absolute right-0 mt-2 w-52 rounded-xl bg-bg-card border border-border shadow-xl overflow-hidden animate-scale-in">
                 <div className="px-4 py-3 border-b border-border">
@@ -338,6 +404,7 @@ export default function TopBar({
             )}
           </div>
 
+          {/* Hamburger (mobile, users only) */}
           {!badge && (
             <button
               onClick={() => setMenuOpen((o) => !o)}
@@ -366,6 +433,7 @@ export default function TopBar({
         </div>
       </div>
 
+      {/* Mobile nav menu */}
       {menuOpen && !badge && (
         <div className="md:hidden border-t border-border bg-bg-card animate-fade-in">
           <div className="px-4 py-3 flex flex-col gap-1">

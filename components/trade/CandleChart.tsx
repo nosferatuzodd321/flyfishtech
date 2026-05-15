@@ -34,15 +34,18 @@ function generateCandles(
   // Work backwards from basePrice to build history with upward drift that lands on basePrice.
   let price = basePrice;
   const volatility =
-    timeframe === "1H"
-      ? 0.003
-      : timeframe === "4H"
-        ? 0.008
-        : timeframe === "1D"
-          ? 0.015
-          : timeframe === "1W"
-            ? 0.03
-            : 0.05;
+    timeframe === "1m"  ? 0.0006
+    : timeframe === "2m"  ? 0.0009
+    : timeframe === "3m"  ? 0.0012
+    : timeframe === "5m"  ? 0.0016
+    : timeframe === "10m" ? 0.0022
+    : timeframe === "15m" ? 0.0028
+    : timeframe === "30m" ? 0.003
+    : timeframe === "1H"  ? 0.004
+    : timeframe === "4H"  ? 0.008
+    : timeframe === "1D"  ? 0.015
+    : timeframe === "1W"  ? 0.03
+    : 0.05;
   for (let i = count - 1; i >= 0; i--) {
     const drift = (rand() - 0.5) * volatility * price;
     const prevClose = price - drift;
