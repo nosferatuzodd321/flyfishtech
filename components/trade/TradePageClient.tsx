@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useToast } from "../Toast";
 import { formatPrice, formatUsd, formatCompact } from "@/lib/format";
@@ -225,12 +225,23 @@ export default function TradePageClient({ balance: initialBalance }: { balance: 
           <div className="px-4 py-3 border-b border-border flex items-center gap-3">
             {/* Scrollable timeframe strip */}
             <div className="flex items-center gap-0.5 overflow-x-auto scrollbar-none flex-1 min-w-0">
-              {TIMEFRAMES.map((tf, i) => (
-                <>
-                  {/* Divider between minute and hour groups */}
-                  {tf === "1H" && (
-                    <span key="div" className="w-px h-4 bg-border mx-1 shrink-0" />
-                  )}
+              {/* Divider separates minutes from the hour+ group */}
+              {TIMEFRAMES.map((tf) =>
+                tf === "1H" ? (
+                  <React.Fragment key={tf}>
+                    <span className="w-px h-4 bg-border mx-1.5 shrink-0" />
+                    <button
+                      onClick={() => setTimeframe(tf)}
+                      className={`shrink-0 px-2.5 py-1 text-xs font-medium rounded-md transition-colors ${
+                        timeframe === tf
+                          ? "bg-accent text-white"
+                          : "text-gray-400 hover:text-gray-100 hover:bg-bg-raised"
+                      }`}
+                    >
+                      {tf}
+                    </button>
+                  </React.Fragment>
+                ) : (
                   <button
                     key={tf}
                     onClick={() => setTimeframe(tf)}
@@ -242,8 +253,8 @@ export default function TradePageClient({ balance: initialBalance }: { balance: 
                   >
                     {tf}
                   </button>
-                </>
-              ))}
+                ),
+              )}
             </div>
             <div className="flex items-center gap-1 shrink-0">
               <ChartIconBtn label="Indicators" />
