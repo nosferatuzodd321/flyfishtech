@@ -2,7 +2,8 @@ import { NextRequest } from "next/server";
 import { requireAdmin } from "@/lib/auth";
 import { getDb, WithdrawalRow } from "@/lib/db";
 import { apiError, apiOk, handleAuthError } from "@/lib/api";
-import { notifyUser } from "@/lib/push";
+import { notifyUser as pushUser } from "@/lib/push";
+import { emitToUser } from "@/lib/notifications";
 
 export async function POST(
   req: NextRequest,
@@ -32,7 +33,6 @@ export async function POST(
     }
 
     if (action === "approve") {
-      // Funds were already deducted at request time. Just mark it approved.
       await db
         .prepare(
           `UPDATE withdrawals
@@ -41,15 +41,23 @@ export async function POST(
         )
         .run(note, wid);
 
-      // Notify the user — fire and forget.
-      notifyUser(db, row.user_id, {
+      // ── Real-time SSE → user ─────────────────────────────────────────
+      emitToUser(row.user_id, {
+        id: `wd-approved-${wid}`,
+        type: "withdrawal_approved",
+        title: "Withdrawal approved",
+        body: `Your withdrawal of $${row.amount.toFixed(2)} has been approved.`,
+        occurred_at: new Date().toISOString(),
+      });
+
+      // Browser push (works if user's tab is closed).
+      pushUser(db, row.user_id, {
         title: "Withdrawal approved ✓",
         body: `Your withdrawal of $${row.amount.toFixed(2)} has been approved.`,
         url: "/home",
         tag: "withdrawal",
       }).catch(() => {});
     } else {
-      // Reject — refund the user's balance.
       const tx = db.transaction(async (txDb) => {
         await txDb
           .prepare(
@@ -64,12 +72,23 @@ export async function POST(
       });
       await tx();
 
-      // Notify the user — fire and forget.
-      notifyUser(db, row.user_id, {
+      const reason = note?.trim()
+        ? `Rejected: ${note.trim().slice(0, 80)}`
+        : "Your withdrawal was rejected. Balance refunded.";
+
+      // ── Real-time SSE → user ─────────────────────────────────────────
+      emitToUser(row.user_id, {
+        id: `wd-rejected-${wid}`,
+        type: "withdrawal_rejected",
         title: "Withdrawal rejected",
-        body: note?.trim()
-          ? `Your withdrawal was rejected: ${note.trim().slice(0, 80)}`
-          : "Your withdrawal was rejected. Your balance has been refunded.",
+        body: reason,
+        occurred_at: new Date().toISOString(),
+      });
+
+      // Browser push.
+      pushUser(db, row.user_id, {
+        title: "Withdrawal rejected",
+        body: reason,
         url: "/home",
         tag: "withdrawal",
       }).catch(() => {});

@@ -7,6 +7,7 @@ import { ipGuardResponse } from "@/lib/blocked-ips";
 import { saveImage } from "@/lib/storage";
 import { isCsrfSafe } from "@/lib/csrf";
 import { notifyAdmins } from "@/lib/push";
+import { emitToAdmins } from "@/lib/notifications";
 
 const GREETING = "Hi, how can we help you?";
 
@@ -15,8 +16,6 @@ export async function GET() {
     const user = await requireUser();
     const db = await getDb();
 
-    // Auto-seed an admin greeting on the very first GET so the thread isn't
-    // empty when the user opens support for the first time.
     const existing = await db
       .prepare("SELECT id FROM messages WHERE user_id = ? LIMIT 1")
       .get(user.id);
@@ -45,7 +44,6 @@ export async function POST(req: NextRequest) {
     const blocked = await ipGuardResponse(req);
     if (blocked) return blocked;
 
-    // 30 user messages / minute — protects the admin inbox from spam.
     const limited = rateLimitOrResponse(
       req,
       { bucket: "messages:create", limit: 30, windowMs: 60_000 },
@@ -101,7 +99,16 @@ export async function POST(req: NextRequest) {
       .prepare("SELECT * FROM messages WHERE id = ?")
       .get<MessageRow>(result.lastInsertRowid);
 
-    // Notify all admins — fire and forget.
+    // ── Real-time SSE → admin ────────────────────────────────────────────
+    emitToAdmins({
+      id: `msg-${result.lastInsertRowid}`,
+      type: "message",
+      title: `Message from ${user.name}`,
+      body: text ? text.slice(0, 100) : "📎 Attachment",
+      occurred_at: new Date().toISOString(),
+    });
+
+    // Browser push (works even if admin's tab is closed) — fire and forget.
     notifyAdmins(db, {
       title: `Message from ${user.name}`,
       body: text ? text.slice(0, 100) : "📎 Attachment",

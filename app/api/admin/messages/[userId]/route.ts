@@ -4,6 +4,8 @@ import { getDb, MessageRow, UserRow } from "@/lib/db";
 import { apiError, apiOk, handleAuthError } from "@/lib/api";
 import { saveImage } from "@/lib/storage";
 import { isCsrfSafe } from "@/lib/csrf";
+import { notifyUser as pushUser } from "@/lib/push";
+import { emitToUser } from "@/lib/notifications";
 
 export async function GET(
   _req: NextRequest,
@@ -82,8 +84,8 @@ export async function POST(
 
     const db = await getDb();
     const user = await db
-      .prepare("SELECT id FROM users WHERE id = ? AND is_admin = 0")
-      .get(uid);
+      .prepare("SELECT id, name FROM users WHERE id = ? AND is_admin = 0")
+      .get<Pick<UserRow, "id" | "name">>(uid);
     if (!user) return apiError("User not found", 404);
 
     const result = await db
@@ -94,6 +96,24 @@ export async function POST(
     const message = await db
       .prepare("SELECT * FROM messages WHERE id = ?")
       .get<MessageRow>(result.lastInsertRowid);
+
+    // ── Real-time SSE → user ─────────────────────────────────────────────
+    emitToUser(uid, {
+      id: `msg-${result.lastInsertRowid}`,
+      type: "message",
+      title: "New message from support",
+      body: text ? text.slice(0, 100) : "📎 Attachment",
+      occurred_at: new Date().toISOString(),
+    });
+
+    // Browser push (works if user's tab is closed) — fire and forget.
+    pushUser(db, uid, {
+      title: "New message from support",
+      body: text ? text.slice(0, 100) : "📎 Attachment",
+      url: "/home",
+      tag: `msg-support`,
+    }).catch(() => {});
+
     return apiOk({ message });
   } catch (e) {
     return handleAuthError(e);

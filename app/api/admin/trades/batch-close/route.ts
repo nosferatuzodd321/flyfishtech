@@ -3,6 +3,8 @@ import { requireAdmin } from "@/lib/auth";
 import { getDb, TradeRow } from "@/lib/db";
 import { apiError, apiOk, handleAuthError } from "@/lib/api";
 import { isCsrfSafe } from "@/lib/csrf";
+import { notifyUser as pushUser } from "@/lib/push";
+import { emitToUser } from "@/lib/notifications";
 
 /**
  * Close multiple ongoing trades in one shot. All selected trades are closed
@@ -33,6 +35,8 @@ export async function POST(req: NextRequest) {
     const db = await getDb();
     const closed: number[] = [];
     const skipped: number[] = [];
+    // Track per-user payouts so we can notify each user once.
+    const userPayouts = new Map<number, { coin: string; payout: number; amount: number }[]>();
 
     const tx = db.transaction(async (txDb) => {
       for (const tradeId of cleanIds) {
@@ -67,9 +71,45 @@ export async function POST(req: NextRequest) {
           .run(payout, trade.user_id);
 
         closed.push(tradeId);
+
+        // Collect per user
+        if (!userPayouts.has(trade.user_id)) userPayouts.set(trade.user_id, []);
+        userPayouts.get(trade.user_id)!.push({
+          coin: trade.coin,
+          payout,
+          amount: trade.amount,
+        });
       }
     });
     await tx();
+
+    // ── Notify each affected user ──────────────────────────────────────────
+    const now = new Date().toISOString();
+    for (const [userId, trades] of userPayouts) {
+      const totalPayout = trades.reduce((s, t) => s + t.payout, 0);
+      const totalInvested = trades.reduce((s, t) => s + t.amount, 0);
+      const profit = totalPayout - totalInvested;
+      const coins = [...new Set(trades.map((t) => t.coin))].join(", ");
+      const label =
+        trades.length === 1
+          ? `Your ${coins} trade was closed. ${profit >= 0 ? "+" : ""}$${profit.toFixed(2)}`
+          : `${trades.length} trades closed (${coins}). ${profit >= 0 ? "+" : ""}$${profit.toFixed(2)}`;
+
+      emitToUser(userId, {
+        id: `tc-${Date.now()}-${userId}`,
+        type: "trade_closed",
+        title: "Trade closed",
+        body: label,
+        occurred_at: now,
+      });
+
+      pushUser(db, userId, {
+        title: "Trade closed",
+        body: label,
+        url: "/home",
+        tag: "trade-closed",
+      }).catch(() => {});
+    }
 
     return apiOk({ ok: true, closed, skipped });
   } catch (e) {

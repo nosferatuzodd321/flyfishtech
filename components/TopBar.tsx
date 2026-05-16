@@ -6,7 +6,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Brand from "./Brand";
 import { ThemeToggle } from "./ThemeProvider";
 import { formatDate } from "@/lib/format";
-import type { AdminNotif } from "@/app/api/admin/notifications/route";
 
 const LINKS = [
   { href: "/home", label: "Dashboard" },
@@ -17,7 +16,7 @@ const LINKS = [
 
 const LS_SEEN_KEY = "tradilium_notif_seen_at";
 
-// ── Audio / haptics ───────────────────────────────────────────────────────────
+// ── Audio / haptics ─────────────────────────────────────────────────────────
 
 function playNotifSound() {
   try {
@@ -31,7 +30,10 @@ function playNotifSound() {
       osc.frequency.setValueAtTime(freq, ctx.currentTime + start);
       gain.gain.setValueAtTime(0, ctx.currentTime + start);
       gain.gain.linearRampToValueAtTime(vol, ctx.currentTime + start + 0.01);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + start + dur);
+      gain.gain.exponentialRampToValueAtTime(
+        0.001,
+        ctx.currentTime + start + dur,
+      );
       osc.start(ctx.currentTime + start);
       osc.stop(ctx.currentTime + start + dur + 0.05);
     }
@@ -50,17 +52,17 @@ function vibrate() {
   }
 }
 
-// ── Types ─────────────────────────────────────────────────────────────────────
+// ── Types ───────────────────────────────────────────────────────────────────
 
-type UserNotif = {
-  id: number;
-  amount: number;
-  status: "approved" | "rejected";
-  note: string | null;
-  processed_at: string;
+type Notif = {
+  id: string;
+  type: string;
+  title: string;
+  body: string;
+  occurred_at: string;
 };
 
-// ── Component ─────────────────────────────────────────────────────────────────
+// ── Component ───────────────────────────────────────────────────────────────
 
 export default function TopBar({
   userName,
@@ -75,112 +77,130 @@ export default function TopBar({
   const [profileOpen, setProfileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
 
-  // Admin bell state
-  const [adminNotifs, setAdminNotifs] = useState<AdminNotif[]>([]);
-  // User bell state
-  const [userNotifs, setUserNotifs] = useState<UserNotif[]>([]);
-
+  const [notifs, setNotifs] = useState<Notif[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
 
   const profileRef = useRef<HTMLDivElement | null>(null);
   const notifRef = useRef<HTMLDivElement | null>(null);
-  // On first fetch we don't play sound (page just loaded). After that, any
-  // increase in the unread count triggers sound + vibration.
-  const initialFetchDone = useRef(false);
-  const lastUnreadRef = useRef(0);
 
-  // ── Admin notifications ───────────────────────────────────────────────────
-  const fetchAdminNotifs = useCallback(async () => {
-    try {
-      const res = await fetch("/api/admin/notifications");
-      if (!res.ok) return;
-      const data = await res.json();
-      const notifs: AdminNotif[] = data.notifs ?? [];
+  // ── SSE real-time connection ───────────────────────────────────────────
+  useEffect(() => {
+    let es: EventSource | null = null;
+    let retryTimer: ReturnType<typeof setTimeout>;
 
-      setAdminNotifs(notifs);
+    function connect() {
+      es = new EventSource("/api/notifications/stream");
 
-      // Unread = items that arrived after we last opened the bell
-      const seenTime = (() => {
-        const s = localStorage.getItem(LS_SEEN_KEY);
-        return s ? new Date(s).getTime() : 0;
-      })();
-      const unread = notifs.filter(
-        (n) => new Date(n.occurred_at).getTime() > seenTime,
-      ).length;
+      es.onmessage = (ev) => {
+        try {
+          const data: Notif = JSON.parse(ev.data);
+          setNotifs((prev) => {
+            // Dedup by id — newest first, max 30
+            const exists = prev.some((n) => n.id === data.id);
+            if (exists) return prev;
+            return [data, ...prev].slice(0, 30);
+          });
+          // Every SSE event is a brand-new notification → always alert.
+          setUnreadCount((c) => c + 1);
+          playNotifSound();
+          vibrate();
+        } catch {
+          // bad frame — ignore
+        }
+      };
 
-      if (initialFetchDone.current && unread > lastUnreadRef.current) {
-        playNotifSound();
-        vibrate();
-      }
-      initialFetchDone.current = true;
-      lastUnreadRef.current = unread;
-      setUnreadCount(unread);
-    } catch {
-      // network hiccup — silent
+      es.onerror = () => {
+        // EventSource auto-reconnects, but we add a manual retry as safety net.
+        es?.close();
+        retryTimer = setTimeout(connect, 5_000);
+      };
     }
+
+    connect();
+
+    return () => {
+      es?.close();
+      clearTimeout(retryTimer);
+    };
   }, []);
 
-  // ── User notifications ────────────────────────────────────────────────────
-  const fetchUserNotifs = useCallback(async () => {
+  // ── Initial backfill on mount ─────────────────────────────────────────
+  // Fetch historical notifications once so the bell isn't empty on page load.
+  const backfilled = useRef(false);
+
+  const backfill = useCallback(async () => {
+    if (backfilled.current) return;
+    backfilled.current = true;
+
     try {
-      const res = await fetch("/api/withdrawals");
-      if (!res.ok) return;
-      const data = await res.json();
-      const withdrawals: {
-        id: number;
-        amount: number;
-        status: string;
-        note: string | null;
-        processed_at: string | null;
-      }[] = data.withdrawals ?? [];
+      if (badge) {
+        // Admin: fetch recent activity
+        const res = await fetch("/api/admin/notifications");
+        if (!res.ok) return;
+        const data = await res.json();
+        const items: Notif[] = (data.notifs ?? []).map(
+          (n: { id: string; kind: string; user_name: string; body: string; occurred_at: string }) => ({
+            id: n.id,
+            type: n.kind,
+            title: `${n.kind === "trade" ? "Trade" : n.kind === "message" ? "Message" : "Withdrawal"} — ${n.user_name}`,
+            body: n.body,
+            occurred_at: n.occurred_at,
+          }),
+        );
+        setNotifs(items);
 
-      const processed: UserNotif[] = withdrawals
-        .filter((w) => w.status !== "pending" && w.processed_at)
-        .map((w) => ({
-          id: w.id,
-          amount: w.amount,
-          status: w.status as "approved" | "rejected",
-          note: w.note,
-          processed_at: w.processed_at!,
-        }))
-        .sort(
-          (a, b) =>
-            new Date(b.processed_at).getTime() -
-            new Date(a.processed_at).getTime(),
-        )
-        .slice(0, 10);
+        const seenAt = localStorage.getItem(LS_SEEN_KEY);
+        const seenTime = seenAt ? new Date(seenAt).getTime() : 0;
+        const unread = items.filter(
+          (n) => new Date(n.occurred_at).getTime() > seenTime,
+        ).length;
+        setUnreadCount(unread);
+      } else {
+        // User: fetch processed withdrawals
+        const res = await fetch("/api/withdrawals");
+        if (!res.ok) return;
+        const data = await res.json();
+        const items: Notif[] = ((data.withdrawals ?? []) as {
+          id: number;
+          amount: number;
+          status: string;
+          note: string | null;
+          processed_at: string | null;
+        }[])
+          .filter((w) => w.status !== "pending" && w.processed_at)
+          .map((w) => ({
+            id: `wd-${w.status}-${w.id}`,
+            type: w.status === "approved" ? "withdrawal_approved" : "withdrawal_rejected",
+            title: `Withdrawal ${w.status}`,
+            body: `$${w.amount.toFixed(2)}${w.status === "rejected" && w.note?.trim() ? ` — ${w.note.trim().slice(0, 80)}` : ""}`,
+            occurred_at: w.processed_at!,
+          }))
+          .sort(
+            (a, b) =>
+              new Date(b.occurred_at).getTime() -
+              new Date(a.occurred_at).getTime(),
+          )
+          .slice(0, 15);
 
-      setUserNotifs(processed);
+        setNotifs(items);
 
-      const seenTime = (() => {
-        const s = localStorage.getItem(LS_SEEN_KEY);
-        return s ? new Date(s).getTime() : 0;
-      })();
-      const unread = processed.filter(
-        (n) => new Date(n.processed_at).getTime() > seenTime,
-      ).length;
-
-      if (initialFetchDone.current && unread > lastUnreadRef.current) {
-        playNotifSound();
-        vibrate();
+        const seenAt = localStorage.getItem(LS_SEEN_KEY);
+        const seenTime = seenAt ? new Date(seenAt).getTime() : 0;
+        const unread = items.filter(
+          (n) => new Date(n.occurred_at).getTime() > seenTime,
+        ).length;
+        setUnreadCount(unread);
       }
-      initialFetchDone.current = true;
-      lastUnreadRef.current = unread;
-      setUnreadCount(unread);
     } catch {
       // silent
     }
-  }, []);
+  }, [badge]);
 
-  // ── Start polling ─────────────────────────────────────────────────────────
   useEffect(() => {
-    const fetch = badge ? fetchAdminNotifs : fetchUserNotifs;
-    fetch(); // run immediately
-    const id = setInterval(fetch, 15_000); // poll every 15 s
-    return () => clearInterval(id);
-  }, [badge, fetchAdminNotifs, fetchUserNotifs]);
+    backfill();
+  }, [backfill]);
 
-  // ── Click-outside ─────────────────────────────────────────────────────────
+  // ── Click-outside ─────────────────────────────────────────────────────
   useEffect(() => {
     function onDown(e: MouseEvent) {
       if (profileRef.current && !profileRef.current.contains(e.target as Node))
@@ -195,7 +215,6 @@ export default function TopBar({
   function openNotif() {
     setNotifOpen((o) => !o);
     localStorage.setItem(LS_SEEN_KEY, new Date().toISOString());
-    lastUnreadRef.current = 0;
     setUnreadCount(0);
   }
 
@@ -206,12 +225,11 @@ export default function TopBar({
   }
 
   const initial = userName.charAt(0).toUpperCase();
-  const hasNotifs = badge ? adminNotifs.length > 0 : userNotifs.length > 0;
 
+  // ── Render ────────────────────────────────────────────────────────────
   return (
     <header className="sticky top-0 z-30 backdrop-blur-lg bg-bg/80 border-b border-border">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-
         {/* Brand */}
         <div className="flex items-center gap-2">
           <Brand />
@@ -248,7 +266,7 @@ export default function TopBar({
         <div className="flex items-center gap-2">
           <ThemeToggle className="hidden sm:inline-flex" />
 
-          {/* Notification bell */}
+          {/* ── Notification bell ── */}
           <div className="relative" ref={notifRef}>
             <button
               onClick={openNotif}
@@ -267,20 +285,19 @@ export default function TopBar({
                 />
               </svg>
               {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-accent text-white text-[9px] font-bold flex items-center justify-center">
+                <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-0.5 rounded-full bg-red-500 text-white text-[9px] font-bold flex items-center justify-center">
                   {unreadCount > 9 ? "9+" : unreadCount}
                 </span>
               )}
             </button>
 
-            {/* Dropdown — full-width fixed on mobile, absolute on sm+ */}
             {notifOpen && (
               <div className="fixed sm:absolute inset-x-2 sm:inset-x-auto sm:right-0 top-[68px] sm:top-auto sm:mt-2 w-auto sm:w-80 rounded-xl bg-bg-card border border-border shadow-xl overflow-hidden animate-scale-in z-50">
                 <div className="px-4 py-3 border-b border-border">
                   <div className="text-sm font-medium">Notifications</div>
                 </div>
 
-                {!hasNotifs ? (
+                {notifs.length === 0 ? (
                   <div className="px-4 py-10 text-center">
                     <div className="mx-auto w-10 h-10 rounded-full bg-bg-raised border border-border flex items-center justify-center text-gray-500 mb-2">
                       <svg viewBox="0 0 24 24" fill="none" className="w-5 h-5">
@@ -296,22 +313,14 @@ export default function TopBar({
                     </div>
                     <div className="text-[11px] text-gray-500 mt-1">
                       {badge
-                        ? "New trades, messages & withdrawals appear here."
-                        : "Withdrawal updates will show up here."}
+                        ? "Trades, messages & withdrawals appear here."
+                        : "Withdrawal and trade updates appear here."}
                     </div>
                   </div>
-                ) : badge ? (
-                  /* ── Admin list ── */
-                  <ul className="max-h-80 overflow-y-auto divide-y divide-border/60">
-                    {adminNotifs.map((n) => (
-                      <AdminNotifRow key={n.id} notif={n} />
-                    ))}
-                  </ul>
                 ) : (
-                  /* ── User list ── */
                   <ul className="max-h-80 overflow-y-auto divide-y divide-border/60">
-                    {userNotifs.map((n) => (
-                      <UserNotifRow key={n.id} notif={n} />
+                    {notifs.map((n) => (
+                      <NotifRow key={n.id} notif={n} />
                     ))}
                   </ul>
                 )}
@@ -341,7 +350,9 @@ export default function TopBar({
               <div className="absolute right-0 mt-2 w-52 rounded-xl bg-bg-card border border-border shadow-xl overflow-hidden animate-scale-in">
                 <div className="px-4 py-3 border-b border-border">
                   <div className="text-sm font-medium truncate">{userName}</div>
-                  <div className="text-xs text-gray-500">{badge ? "Administrator" : "Trader"}</div>
+                  <div className="text-xs text-gray-500">
+                    {badge ? "Administrator" : "Trader"}
+                  </div>
                 </div>
                 <div className="py-1">
                   {!badge && (
@@ -404,55 +415,77 @@ export default function TopBar({
   );
 }
 
-// ── Admin notification row ────────────────────────────────────────────────────
+// ── Notification row ────────────────────────────────────────────────────────
 
-const KIND_ICON: Record<AdminNotif["kind"], React.ReactNode> = {
-  trade: (
-    <svg viewBox="0 0 24 24" fill="none" className="w-3.5 h-3.5">
-      <path d="M3 17L8.5 11L13 14L19.5 6.5" stroke="currentColor" strokeWidth="2.2"
-        strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M16 6h4v4" stroke="currentColor" strokeWidth="2.2"
-        strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  ),
-  message: (
-    <svg viewBox="0 0 24 24" fill="none" className="w-3.5 h-3.5">
-      <path d="M21 15a4 4 0 0 1-4 4H8l-5 3V6a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v9z"
-        stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
-    </svg>
-  ),
-  withdrawal: (
-    <svg viewBox="0 0 24 24" fill="none" className="w-3.5 h-3.5">
-      <path d="M12 19V5M5 12l7-7 7 7" stroke="currentColor" strokeWidth="2"
-        strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  ),
+const ICON_MAP: Record<string, { icon: React.ReactNode; color: string }> = {
+  trade: {
+    color: "bg-accent/15 text-accent",
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" className="w-3.5 h-3.5">
+        <path d="M3 17L8.5 11L13 14L19.5 6.5" stroke="currentColor" strokeWidth="2.2"
+          strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M16 6h4v4" stroke="currentColor" strokeWidth="2.2"
+          strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    ),
+  },
+  trade_closed: {
+    color: "bg-gold/15 text-gold",
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" className="w-3.5 h-3.5">
+        <path d="M22 12H2M2 12l6-6M2 12l6 6" stroke="currentColor" strokeWidth="2"
+          strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    ),
+  },
+  message: {
+    color: "bg-purple-500/15 text-purple-400",
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" className="w-3.5 h-3.5">
+        <path d="M21 15a4 4 0 0 1-4 4H8l-5 3V6a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v9z"
+          stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+      </svg>
+    ),
+  },
+  withdrawal_approved: {
+    color: "bg-accent/15 text-accent",
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" className="w-3.5 h-3.5">
+        <path d="M20 6L9 17l-5-5" stroke="currentColor" strokeWidth="2.5"
+          strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    ),
+  },
+  withdrawal_rejected: {
+    color: "bg-red-500/15 text-red-400",
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" className="w-3.5 h-3.5">
+        <path d="M18 6L6 18M6 6l12 12" stroke="currentColor" strokeWidth="2.5"
+          strokeLinecap="round" />
+      </svg>
+    ),
+  },
+  withdrawal: {
+    color: "bg-gold/15 text-gold",
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" className="w-3.5 h-3.5">
+        <path d="M12 19V5M5 12l7-7 7 7" stroke="currentColor" strokeWidth="2"
+          strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    ),
+  },
 };
 
-const KIND_COLOR: Record<AdminNotif["kind"], string> = {
-  trade: "bg-accent/15 text-accent",
-  message: "bg-gold/15 text-gold",
-  withdrawal: "bg-purple-500/15 text-purple-400",
-};
-
-const KIND_LABEL: Record<AdminNotif["kind"], string> = {
-  trade: "New trade",
-  message: "Message",
-  withdrawal: "Withdrawal request",
-};
-
-function AdminNotifRow({ notif }: { notif: AdminNotif }) {
+function NotifRow({ notif }: { notif: Notif }) {
+  const cfg = ICON_MAP[notif.type] ?? ICON_MAP.message;
   return (
-    <li className="px-4 py-3">
+    <li className="px-4 py-3 hover:bg-bg-hover/40 transition-colors">
       <div className="flex items-start gap-2.5">
-        <div className={`mt-0.5 w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${KIND_COLOR[notif.kind]}`}>
-          {KIND_ICON[notif.kind]}
+        <div className={`mt-0.5 w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${cfg.color}`}>
+          {cfg.icon}
         </div>
         <div className="min-w-0 flex-1">
-          <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
-            {KIND_LABEL[notif.kind]}
-          </div>
-          <div className="text-sm font-medium mt-0.5">{notif.user_name}</div>
+          <div className="text-sm font-medium leading-snug">{notif.title}</div>
           <div className="text-xs text-gray-400 mt-0.5 line-clamp-2">{notif.body}</div>
           <div className="text-[10px] text-gray-600 mt-1">{formatDate(notif.occurred_at)}</div>
         </div>
@@ -460,48 +493,6 @@ function AdminNotifRow({ notif }: { notif: AdminNotif }) {
     </li>
   );
 }
-
-// ── User notification row ─────────────────────────────────────────────────────
-
-function UserNotifRow({ notif }: { notif: UserNotif }) {
-  const approved = notif.status === "approved";
-  return (
-    <li className="px-4 py-3">
-      <div className="flex items-start gap-2.5">
-        <div className={`mt-0.5 w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${approved ? "bg-accent/15 text-accent" : "bg-red-500/15 text-red-400"}`}>
-          {approved ? (
-            <svg viewBox="0 0 24 24" fill="none" className="w-3.5 h-3.5">
-              <path d="M20 6L9 17l-5-5" stroke="currentColor" strokeWidth="2.5"
-                strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          ) : (
-            <svg viewBox="0 0 24 24" fill="none" className="w-3.5 h-3.5">
-              <path d="M18 6L6 18M6 6l12 12" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
-            </svg>
-          )}
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="text-sm font-medium">
-            Withdrawal{" "}
-            <span className={approved ? "text-accent" : "text-red-400"}>
-              {notif.status}
-            </span>
-          </div>
-          <div className="text-xs text-gray-400 mt-0.5">
-            ${notif.amount.toFixed(2)} · {formatDate(notif.processed_at)}
-          </div>
-          {!approved && notif.note?.trim() && (
-            <div className="text-[11px] text-gray-500 mt-1 line-clamp-2">
-              {notif.note.trim()}
-            </div>
-          )}
-        </div>
-      </div>
-    </li>
-  );
-}
-
-// ── Shared helpers ────────────────────────────────────────────────────────────
 
 function MenuLink({ href, label, onClose }: { href: string; label: string; onClose: () => void }) {
   return (

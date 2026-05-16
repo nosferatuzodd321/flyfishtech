@@ -5,6 +5,7 @@ import { apiError, apiOk, assertSiteOpen, handleAuthError } from "@/lib/api";
 import { rateLimitOrResponse } from "@/lib/ratelimit";
 import { isCsrfSafe } from "@/lib/csrf";
 import { notifyAdmins } from "@/lib/push";
+import { emitToAdmins } from "@/lib/notifications";
 
 const ALLOWED_COINS = ["BTC", "ETH", "LTC", "XRP", "ADA", "SOL", "DOGE"];
 
@@ -52,7 +53,6 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     if (!isCsrfSafe(req)) return apiError("Bad request", 403);
-    // 20 trade placements per minute should be plenty for a human.
     const limited = rateLimitOrResponse(
       req,
       { bucket: "trades:create", limit: 20, windowMs: 60_000 },
@@ -82,8 +82,6 @@ export async function POST(req: NextRequest) {
     if (!Number.isFinite(amt) || amt <= 0) return apiError("Invalid amount");
     if (amt < 1) return apiError("Minimum trade amount is $1");
 
-    // Normalize side / leverage / entry_price. They're optional for backwards
-    // compatibility with older clients but the new UI always sends them.
     const side =
       rawSide === "long" || rawSide === "short" ? rawSide : "long";
     const leverage =
@@ -95,7 +93,6 @@ export async function POST(req: NextRequest) {
 
     const db = await getDb();
 
-    // Re-read latest balance inside a transaction and deduct atomically
     let trade: TradeRow | null = null;
     const tx = db.transaction(async (txDb) => {
       const row = await txDb
@@ -123,21 +120,30 @@ export async function POST(req: NextRequest) {
     } catch (e) {
       const msg = e instanceof Error ? e.message : "";
       if (msg === "INSUFFICIENT_FUNDS") {
-        return apiError(
-          "Insufficient balance. Please deposit funds before trading.",
-          400
-        );
+        return apiError("Insufficient balance. Please deposit funds before trading.", 400);
       }
       if (msg === "USER_NOT_FOUND") return apiError("User not found", 404);
       throw e;
     }
 
-    // Notify admins of the new trade — fire and forget.
     if (trade) {
       const t = trade as TradeRow;
+      const label =
+        `$${t.amount.toFixed(2)} on ${t.coin} ${(t.side ?? "").toUpperCase()} ${t.leverage && t.leverage > 1 ? `${t.leverage}×` : ""}`.trim();
+
+      // ── Real-time SSE → admin ──────────────────────────────────────────
+      emitToAdmins({
+        id: `trade-${t.id}`,
+        type: "trade",
+        title: `New trade — ${user.name}`,
+        body: label,
+        occurred_at: new Date().toISOString(),
+      });
+
+      // Browser push (works if admin's tab is closed) — fire and forget.
       notifyAdmins(db, {
         title: `New trade — ${user.name}`,
-        body: `$${t.amount.toFixed(2)} on ${t.coin} ${t.side?.toUpperCase() ?? ""} ${t.leverage && t.leverage > 1 ? `${t.leverage}×` : ""}`.trim(),
+        body: label,
         url: "/admin",
         tag: `trade-${user.id}`,
       }).catch(() => {});
