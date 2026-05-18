@@ -9,10 +9,13 @@ type AdminWithdrawalRow = {
   user_name: string;
   user_email: string;
   amount: number;
+  method: "bank" | "crypto";
   bank_name: string;
   account_holder: string;
   account_number: string;
   ifsc: string;
+  wallet_address: string | null;
+  network: string | null;
   status: "pending" | "approved" | "rejected";
   note: string | null;
   created_at: string;
@@ -52,9 +55,9 @@ export async function GET(req: NextRequest) {
 
     const rows = await db
       .prepare(
-        `SELECT w.id, w.user_id, w.amount, w.bank_name, w.account_holder,
-                w.account_number, w.ifsc, w.status, w.note, w.created_at,
-                w.processed_at,
+        `SELECT w.id, w.user_id, w.amount, w.method, w.bank_name, w.account_holder,
+                w.account_number, w.ifsc, w.wallet_address, w.network,
+                w.status, w.note, w.created_at, w.processed_at,
                 u.name AS user_name, u.email AS user_email
          FROM withdrawals w
          JOIN users u ON u.id = w.user_id

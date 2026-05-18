@@ -43,7 +43,7 @@ export default function Modal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center px-4 py-6">
       <div
-        className={`absolute inset-0 bg-black/70 backdrop-blur-sm transition-opacity ${
+        className={`absolute inset-0 bg-black/75 transition-opacity duration-150 ${
           open ? "opacity-100" : "opacity-0"
         }`}
         onClick={onClose}
@@ -51,7 +51,7 @@ export default function Modal({
       <div
         className={`relative w-full ${widthClass} ${
           open ? "animate-scale-in" : "opacity-0 scale-95"
-        } transition-all`}
+        } transition-[opacity,transform] duration-150`}
       >
         <div className="gradient-border rounded-2xl bg-bg-card max-h-[85vh] overflow-hidden flex flex-col">
           {title && (

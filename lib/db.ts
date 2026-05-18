@@ -134,16 +134,29 @@ async function runInit(pool: pg.Pool) {
         id              SERIAL PRIMARY KEY,
         user_id         INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
         amount          DOUBLE PRECISION NOT NULL,
-        bank_name       TEXT NOT NULL,
-        account_holder  TEXT NOT NULL,
-        account_number  TEXT NOT NULL,
-        ifsc            TEXT NOT NULL,
+        method          TEXT NOT NULL DEFAULT 'bank',
+        bank_name       TEXT NOT NULL DEFAULT '',
+        account_holder  TEXT NOT NULL DEFAULT '',
+        account_number  TEXT NOT NULL DEFAULT '',
+        ifsc            TEXT NOT NULL DEFAULT '',
+        wallet_address  TEXT,
+        network         TEXT,
         status          TEXT NOT NULL DEFAULT 'pending',
         note            TEXT,
         created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         processed_at    TIMESTAMPTZ
       )
     `);
+
+    // Add new columns if they don't exist (migration for existing DBs)
+    const migrateCols = [
+      "ALTER TABLE withdrawals ADD COLUMN IF NOT EXISTS method TEXT NOT NULL DEFAULT 'bank'",
+      "ALTER TABLE withdrawals ADD COLUMN IF NOT EXISTS wallet_address TEXT",
+      "ALTER TABLE withdrawals ADD COLUMN IF NOT EXISTS network TEXT",
+    ];
+    for (const q of migrateCols) {
+      await client.query(q).catch(() => {});
+    }
 
     // Blocked IPs
     await client.query(`
@@ -441,10 +454,13 @@ export type WithdrawalRow = {
   id: number;
   user_id: number;
   amount: number;
+  method: "bank" | "crypto";
   bank_name: string;
   account_holder: string;
   account_number: string;
   ifsc: string;
+  wallet_address: string | null;
+  network: string | null;
   status: "pending" | "approved" | "rejected";
   note: string | null;
   created_at: string;

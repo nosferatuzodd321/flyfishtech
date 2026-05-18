@@ -40,36 +40,61 @@ export async function POST(req: NextRequest) {
     const body = await req.json().catch(() => null);
     if (!body) return apiError("Invalid JSON");
 
-    const {
-      amount,
-      bankName,
-      accountHolder,
-      accountNumber,
-      ifsc,
-      withdrawPassword,
-    } = body as Record<string, string | number>;
-
-    const amt = Number(amount);
+    const method = body.method === "crypto" ? "crypto" : "bank";
+    const amt = Number(body.amount);
     if (!Number.isFinite(amt) || amt <= 0) return apiError("Invalid amount");
-    if (amt < 100) return apiError("Minimum withdrawal is ₹100");
+    if (method === "bank" && amt < 100) return apiError("Minimum withdrawal is ₹100");
+    if (method === "crypto" && amt < 1) return apiError("Minimum crypto withdrawal is $1");
 
-    if (
-      !bankName ||
-      !accountHolder ||
-      !accountNumber ||
-      !ifsc ||
-      !withdrawPassword
-    ) {
-      return apiError("All withdrawal fields are required");
+    const withdrawPassword = body.withdrawPassword;
+    if (!withdrawPassword) {
+      return apiError("Withdrawal password is required");
     }
 
-    const ifscNorm = String(ifsc).trim().toUpperCase();
-    if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifscNorm)) {
-      return apiError("Invalid IFSC code (e.g. HDFC0001234)");
-    }
-    const accNorm = String(accountNumber).trim();
-    if (!/^\d{6,20}$/.test(accNorm)) {
-      return apiError("Invalid account number");
+    // Validate method-specific fields
+    let bankName = "";
+    let accountHolder = "";
+    let accountNumber = "";
+    let ifsc = "";
+    let walletAddress: string | null = null;
+    let network: string | null = null;
+
+    if (method === "bank") {
+      const { bankName: bn, accountHolder: ah, accountNumber: an, ifsc: ic } = body;
+      if (!bn || !ah || !an || !ic) {
+        return apiError("All bank fields are required");
+      }
+      const ifscNorm = String(ic).trim().toUpperCase();
+      if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifscNorm)) {
+        return apiError("Invalid IFSC code (e.g. HDFC0001234)");
+      }
+      const accNorm = String(an).trim();
+      if (!/^\d{6,20}$/.test(accNorm)) {
+        return apiError("Invalid account number");
+      }
+      bankName = String(bn);
+      accountHolder = String(ah);
+      accountNumber = accNorm;
+      ifsc = ifscNorm;
+    } else {
+      // Crypto withdrawal
+      const { walletAddress: wa, network: nw } = body;
+      if (!wa || !nw) {
+        return apiError("Wallet address and network are required");
+      }
+      const walletNorm = String(wa).trim();
+      if (walletNorm.length < 10 || walletNorm.length > 120) {
+        return apiError("Invalid wallet address");
+      }
+      const VALID_NETWORKS = ["TRC20", "ERC20", "BEP20", "SOL", "POLYGON", "ARBITRUM", "TON"];
+      const networkNorm = String(nw).trim().toUpperCase();
+      if (!VALID_NETWORKS.includes(networkNorm)) {
+        return apiError("Invalid network. Supported: " + VALID_NETWORKS.join(", "));
+      }
+      walletAddress = walletNorm;
+      network = networkNorm;
+      bankName = "USDT";
+      accountHolder = networkNorm;
     }
 
     if (!user.withdraw_password) {
@@ -102,16 +127,19 @@ export async function POST(req: NextRequest) {
       const result = await txDb
         .prepare(
           `INSERT INTO withdrawals
-             (user_id, amount, bank_name, account_holder, account_number, ifsc, status)
-           VALUES (?, ?, ?, ?, ?, ?, 'pending')`,
+             (user_id, amount, method, bank_name, account_holder, account_number, ifsc, wallet_address, network, status)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
         )
         .run(
           user.id,
           amt,
-          String(bankName),
-          String(accountHolder),
-          accNorm,
-          ifscNorm,
+          method,
+          bankName,
+          accountHolder,
+          accountNumber,
+          ifsc,
+          walletAddress,
+          network,
         );
       withdrawal =
         (await txDb

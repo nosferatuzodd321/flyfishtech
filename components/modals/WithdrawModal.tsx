@@ -6,6 +6,18 @@ import { useToast } from "../Toast";
 import { INDIAN_BANKS } from "@/lib/indian-banks";
 import { formatInr } from "@/lib/format";
 
+type Method = "bank" | "crypto";
+
+const NETWORKS = [
+  { value: "TRC20", label: "Tron (TRC20)", tag: "Recommended — low fees" },
+  { value: "ERC20", label: "Ethereum (ERC20)", tag: "" },
+  { value: "BEP20", label: "BSC (BEP20)", tag: "" },
+  { value: "SOL", label: "Solana", tag: "" },
+  { value: "POLYGON", label: "Polygon", tag: "" },
+  { value: "ARBITRUM", label: "Arbitrum", tag: "" },
+  { value: "TON", label: "TON", tag: "" },
+];
+
 export default function WithdrawModal({
   open,
   onClose,
@@ -19,6 +31,15 @@ export default function WithdrawModal({
 }) {
   const { show } = useToast();
   const OTHER = "__OTHER__";
+
+  // Shared
+  const [method, setMethod] = useState<Method>("bank");
+  const [amount, setAmount] = useState("");
+  const [withdrawPassword, setWithdrawPassword] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Bank fields
   const [bankSelect, setBankSelect] = useState<string>(INDIAN_BANKS[0]);
   const [customBankName, setCustomBankName] = useState("");
   const bankName =
@@ -27,18 +48,21 @@ export default function WithdrawModal({
   const [accountNumber, setAccountNumber] = useState("");
   const [confirmAccount, setConfirmAccount] = useState("");
   const [ifsc, setIfsc] = useState("");
-  const [amount, setAmount] = useState("");
-  const [withdrawPassword, setWithdrawPassword] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+
+  // Crypto fields
+  const [walletAddress, setWalletAddress] = useState("");
+  const [network, setNetwork] = useState("TRC20");
 
   function reset() {
+    setMethod("bank");
     setBankSelect(INDIAN_BANKS[0]);
     setCustomBankName("");
     setAccountHolder("");
     setAccountNumber("");
     setConfirmAccount("");
     setIfsc("");
+    setWalletAddress("");
+    setNetwork("TRC20");
     setAmount("");
     setWithdrawPassword("");
     setError(null);
@@ -52,18 +76,46 @@ export default function WithdrawModal({
 
   async function submit() {
     setError(null);
-    if (bankSelect === OTHER && !customBankName.trim()) {
-      setError("Please enter your bank name.");
-      return;
+
+    if (method === "bank") {
+      if (bankSelect === OTHER && !customBankName.trim()) {
+        setError("Please enter your bank name.");
+        return;
+      }
+      if (accountNumber !== confirmAccount) {
+        setError("Account numbers do not match.");
+        return;
+      }
+      if (!accountHolder.trim()) {
+        setError("Account holder name is required.");
+        return;
+      }
+      if (!ifsc.trim()) {
+        setError("IFSC code is required.");
+        return;
+      }
+    } else {
+      if (!walletAddress.trim()) {
+        setError("Wallet address is required.");
+        return;
+      }
+      if (walletAddress.trim().length < 10) {
+        setError("Invalid wallet address.");
+        return;
+      }
     }
-    if (accountNumber !== confirmAccount) {
-      setError("Account numbers do not match.");
-      return;
-    }
+
     const amt = Number(amount);
-    if (!Number.isFinite(amt) || amt < 100) {
-      setError("Minimum withdrawal is ₹100.");
-      return;
+    if (method === "bank") {
+      if (!Number.isFinite(amt) || amt < 100) {
+        setError("Minimum withdrawal is ₹100.");
+        return;
+      }
+    } else {
+      if (!Number.isFinite(amt) || amt < 1) {
+        setError("Minimum crypto withdrawal is $1.");
+        return;
+      }
     }
     if (amt > balance) {
       setError(`Amount exceeds your balance (${formatInr(balance)}).`);
@@ -76,17 +128,26 @@ export default function WithdrawModal({
 
     setSubmitting(true);
     try {
+      const payload: Record<string, unknown> = {
+        method,
+        amount: amt,
+        withdrawPassword,
+      };
+
+      if (method === "bank") {
+        payload.bankName = bankName;
+        payload.accountHolder = accountHolder.trim();
+        payload.accountNumber = accountNumber.trim();
+        payload.ifsc = ifsc.trim().toUpperCase();
+      } else {
+        payload.walletAddress = walletAddress.trim();
+        payload.network = network;
+      }
+
       const res = await fetch("/api/withdrawals", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          amount: amt,
-          bankName,
-          accountHolder: accountHolder.trim(),
-          accountNumber: accountNumber.trim(),
-          ifsc: ifsc.trim().toUpperCase(),
-          withdrawPassword,
-        }),
+        body: JSON.stringify(payload),
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -94,7 +155,12 @@ export default function WithdrawModal({
         setSubmitting(false);
         return;
       }
-      show("Withdrawal request submitted. Funds typically clear in 24–48 hours.", "success");
+      show(
+        method === "bank"
+          ? "Withdrawal request submitted. Funds typically clear in 24–48 hours."
+          : "Crypto withdrawal request submitted. It will be processed shortly.",
+        "success",
+      );
       reset();
       onSuccess?.();
       onClose();
@@ -105,9 +171,38 @@ export default function WithdrawModal({
     }
   }
 
+  const title = method === "bank" ? "Withdraw to bank account" : "Withdraw via crypto (USDT)";
+
   return (
-    <Modal open={open} onClose={close} title="Withdraw to bank account" widthClass="max-w-lg">
+    <Modal open={open} onClose={close} title={title} widthClass="max-w-lg">
       <div className="space-y-3.5">
+        {/* ── Method toggle ─────────────────────────────────── */}
+        <div className="flex items-center gap-1 p-1 bg-bg-raised border border-border rounded-lg">
+          <MethodBtn
+            active={method === "bank"}
+            onClick={() => setMethod("bank")}
+            icon={
+              <svg viewBox="0 0 24 24" fill="none" className="w-4 h-4">
+                <path d="M3 21h18M3 10h18M5 6l7-3 7 3M4 10v11M20 10v11M8 14v3M12 14v3M16 14v3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            }
+            label="Bank Transfer"
+          />
+          <MethodBtn
+            active={method === "crypto"}
+            onClick={() => setMethod("crypto")}
+            icon={
+              <svg viewBox="0 0 24 24" fill="none" className="w-4 h-4">
+                <path d="M9.5 2v2M14.5 2v2M9.5 20v2M14.5 20v2M2 9.5h2M2 14.5h2M20 9.5h2M20 14.5h2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                <rect x="6" y="6" width="12" height="12" rx="2" stroke="currentColor" strokeWidth="1.5" />
+                <path d="M9 12h6M12 9v6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+              </svg>
+            }
+            label="Crypto / USDT"
+          />
+        </div>
+
+        {/* ── Balance display ───────────────────────────────── */}
         <div className="rounded-lg border border-border bg-bg-raised px-3.5 py-2.5 flex items-center justify-between">
           <span className="text-xs text-gray-500">Available balance</span>
           <span className="text-sm font-semibold text-gold">
@@ -115,101 +210,140 @@ export default function WithdrawModal({
           </span>
         </div>
 
-        <div className="grid sm:grid-cols-2 gap-3">
-          <label className="block">
-            <span className="text-xs text-gray-400 mb-1 block">Bank</span>
-            <select
-              value={bankSelect}
-              onChange={(e) => setBankSelect(e.target.value)}
-              className="w-full bg-bg-raised border border-border rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent"
-            >
-              {INDIAN_BANKS.map((b) => (
-                <option key={b} value={b}>
-                  {b}
-                </option>
-              ))}
-              <option value={OTHER}>Other (type your bank)</option>
-            </select>
-          </label>
-          <Field
-            label="Account holder name"
-            value={accountHolder}
-            onChange={setAccountHolder}
-            placeholder="As on bank record"
-          />
-        </div>
+        {method === "bank" ? (
+          <>
+            {/* ── Bank fields ─────────────────────────────────── */}
+            <div className="grid sm:grid-cols-2 gap-3">
+              <label className="block">
+                <span className="text-xs text-gray-400 mb-1 block">Bank</span>
+                <select
+                  value={bankSelect}
+                  onChange={(e) => setBankSelect(e.target.value)}
+                  className="w-full bg-bg-raised border border-border rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent"
+                >
+                  {INDIAN_BANKS.map((b) => (
+                    <option key={b} value={b}>
+                      {b}
+                    </option>
+                  ))}
+                  <option value={OTHER}>Other (type your bank)</option>
+                </select>
+              </label>
+              <Field
+                label="Account holder name"
+                value={accountHolder}
+                onChange={setAccountHolder}
+                placeholder="As on bank record"
+              />
+            </div>
 
-        {bankSelect === OTHER && (
-          <Field
-            label="Bank name"
-            value={customBankName}
-            onChange={setCustomBankName}
-            placeholder="e.g. Cosmos Co-op Bank"
-          />
+            {bankSelect === OTHER && (
+              <Field
+                label="Bank name"
+                value={customBankName}
+                onChange={setCustomBankName}
+                placeholder="e.g. Cosmos Co-op Bank"
+              />
+            )}
+
+            <div className="grid sm:grid-cols-2 gap-3">
+              <Field
+                label="Account number"
+                value={accountNumber}
+                onChange={(v) => setAccountNumber(v.replace(/\D/g, ""))}
+                placeholder="0123456789"
+                mono
+              />
+              <Field
+                label="Confirm account number"
+                value={confirmAccount}
+                onChange={(v) => setConfirmAccount(v.replace(/\D/g, ""))}
+                placeholder="Re-type"
+                mono
+              />
+            </div>
+
+            <Field
+              label="IFSC code"
+              value={ifsc}
+              onChange={(v) => setIfsc(v.toUpperCase())}
+              placeholder="HDFC0001234"
+              mono
+            />
+
+            <div className="grid sm:grid-cols-2 gap-3">
+              <Field
+                label="Amount (INR)"
+                value={amount}
+                onChange={(v) => setAmount(v.replace(/[^\d.]/g, ""))}
+                placeholder="0.00"
+                mono
+              />
+              <Field
+                label="Withdrawal password"
+                type="password"
+                value={withdrawPassword}
+                onChange={setWithdrawPassword}
+                placeholder="••••••"
+              />
+            </div>
+
+            <InfoBox>
+              Withdrawals are processed in INR via NEFT/IMPS to the account
+              above. Once submitted the amount is held; rejection refunds it
+              instantly.
+            </InfoBox>
+          </>
+        ) : (
+          <>
+            {/* ── Crypto fields ───────────────────────────────── */}
+            <label className="block">
+              <span className="text-xs text-gray-400 mb-1 block">Network</span>
+              <select
+                value={network}
+                onChange={(e) => setNetwork(e.target.value)}
+                className="w-full bg-bg-raised border border-border rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent"
+              >
+                {NETWORKS.map((n) => (
+                  <option key={n.value} value={n.value}>
+                    {n.label}{n.tag ? ` — ${n.tag}` : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <Field
+              label="USDT wallet address"
+              value={walletAddress}
+              onChange={setWalletAddress}
+              placeholder={network === "TRC20" ? "T..." : network === "ERC20" ? "0x..." : "Paste address"}
+              mono
+            />
+
+            <div className="grid sm:grid-cols-2 gap-3">
+              <Field
+                label="Amount (USD)"
+                value={amount}
+                onChange={(v) => setAmount(v.replace(/[^\d.]/g, ""))}
+                placeholder="0.00"
+                mono
+              />
+              <Field
+                label="Withdrawal password"
+                type="password"
+                value={withdrawPassword}
+                onChange={setWithdrawPassword}
+                placeholder="••••••"
+              />
+            </div>
+
+            <InfoBox>
+              USDT will be sent to your wallet on the selected network.
+              Double-check the address and network — sending to the wrong
+              network may result in permanent loss of funds.
+            </InfoBox>
+          </>
         )}
-
-        <div className="grid sm:grid-cols-2 gap-3">
-          <Field
-            label="Account number"
-            value={accountNumber}
-            onChange={(v) => setAccountNumber(v.replace(/\D/g, ""))}
-            placeholder="0123456789"
-            mono
-          />
-          <Field
-            label="Confirm account number"
-            value={confirmAccount}
-            onChange={(v) => setConfirmAccount(v.replace(/\D/g, ""))}
-            placeholder="Re-type"
-            mono
-          />
-        </div>
-
-        <Field
-          label="IFSC code"
-          value={ifsc}
-          onChange={(v) => setIfsc(v.toUpperCase())}
-          placeholder="HDFC0001234"
-          mono
-        />
-
-        <div className="grid sm:grid-cols-2 gap-3">
-          <Field
-            label="Amount (INR)"
-            value={amount}
-            onChange={(v) => setAmount(v.replace(/[^\d.]/g, ""))}
-            placeholder="0.00"
-            mono
-          />
-          <Field
-            label="Withdrawal password"
-            type="password"
-            value={withdrawPassword}
-            onChange={setWithdrawPassword}
-            placeholder="••••••"
-          />
-        </div>
-
-        <div className="flex items-start gap-2 text-xs text-gray-500 bg-bg-raised border border-border rounded-lg p-3">
-          <svg viewBox="0 0 24 24" fill="none" className="w-4 h-4 mt-0.5 shrink-0 text-accent">
-            <path
-              d="M12 2L2 7l10 5 10-5-10-5z"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M2 17l10 5 10-5M2 12l10 5 10-5"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinejoin="round"
-            />
-          </svg>
-          <span>
-            Withdrawals are processed in INR via NEFT/IMPS to the account above.
-            Once submitted the amount is held; rejection refunds it instantly.
-          </span>
-        </div>
 
         {error && (
           <div className="text-sm text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">
@@ -227,6 +361,57 @@ export default function WithdrawModal({
         </button>
       </div>
     </Modal>
+  );
+}
+
+/* ── Sub-components ──────────────────────────────────────────────────────── */
+
+function MethodBtn({
+  active,
+  onClick,
+  icon,
+  label,
+}: {
+  active: boolean;
+  onClick: () => void;
+  icon: React.ReactNode;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium rounded-md transition-colors ${
+        active
+          ? "bg-accent text-white"
+          : "text-gray-400 hover:text-gray-200"
+      }`}
+    >
+      {icon}
+      {label}
+    </button>
+  );
+}
+
+function InfoBox({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex items-start gap-2 text-xs text-gray-500 bg-bg-raised border border-border rounded-lg p-3">
+      <svg viewBox="0 0 24 24" fill="none" className="w-4 h-4 mt-0.5 shrink-0 text-accent">
+        <path
+          d="M12 2L2 7l10 5 10-5-10-5z"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M2 17l10 5 10-5M2 12l10 5 10-5"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinejoin="round"
+        />
+      </svg>
+      <span>{children}</span>
+    </div>
   );
 }
 
