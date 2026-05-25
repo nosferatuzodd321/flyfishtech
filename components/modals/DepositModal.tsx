@@ -5,7 +5,7 @@ import Modal from "../Modal";
 import { useToast } from "../Toast";
 import QRCode from "qrcode";
 
-const WALLET = "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa";
+const WALLET = "TNwi3QLw8J74PjXFdfSjzYQqAeNzf4z4ZF";
 
 const NETWORKS = [
   { id: "trc20", label: "USDT", sublabel: "TRC20 Network" },
