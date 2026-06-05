@@ -114,7 +114,7 @@ function ActiveTable({ trades }: { trades: Trade[] }) {
               )}
             </div>
             <div className="mt-1.5 text-xs text-gray-500">
-              {formatDate(t.started_at)}
+              Opened {formatDate(t.started_at)}
             </div>
           </li>
         ))}
@@ -129,7 +129,7 @@ function ActiveTable({ trades }: { trades: Trade[] }) {
               <th className="px-5 py-3 font-medium">Side</th>
               <th className="px-5 py-3 font-medium">Amount</th>
               <th className="px-5 py-3 font-medium">Lev.</th>
-              <th className="px-5 py-3 font-medium">Started</th>
+              <th className="px-5 py-3 font-medium">Opened</th>
               <th className="px-5 py-3 font-medium text-right">Status</th>
             </tr>
           </thead>
@@ -219,8 +219,9 @@ function ClosedTable({ trades }: { trades: Trade[] }) {
                     {pctChange.toFixed(1)}%
                   </span>
                 </div>
-                <div className="mt-1.5 text-xs text-gray-500">
-                  Closed {t.closed_at ? formatDate(t.closed_at) : "—"}
+                <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-gray-500">
+                  <span>Opened {formatDate(t.started_at)}</span>
+                  <span>Closed {t.closed_at ? formatDate(t.closed_at) : "—"}</span>
                 </div>
               </button>
 
@@ -244,6 +245,7 @@ function ClosedTable({ trades }: { trades: Trade[] }) {
               <th className="px-5 py-3 font-medium">Invested</th>
               <th className="px-5 py-3 font-medium">Return</th>
               <th className="px-5 py-3 font-medium">P&amp;L</th>
+              <th className="px-5 py-3 font-medium">Opened</th>
               <th className="px-5 py-3 font-medium">Closed</th>
               <th className="px-5 py-3" />
             </tr>
@@ -299,6 +301,9 @@ function ClosedTable({ trades }: { trades: Trade[] }) {
                       </div>
                     </td>
                     <td className="px-5 py-4 text-gray-400">
+                      {formatDate(t.started_at)}
+                    </td>
+                    <td className="px-5 py-4 text-gray-400">
                       {t.closed_at ? formatDate(t.closed_at) : "—"}
                     </td>
                     <td className="px-5 py-4 text-gray-500">
@@ -319,7 +324,7 @@ function ClosedTable({ trades }: { trades: Trade[] }) {
                   </tr>
                   {expanded && (
                     <tr className="border-b border-border/60 bg-bg-raised/40">
-                      <td colSpan={7} className="px-5 py-4">
+                      <td colSpan={8} className="px-5 py-4">
                         <ClosedDetail trade={t} />
                       </td>
                     </tr>
