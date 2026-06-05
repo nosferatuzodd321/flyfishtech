@@ -20,9 +20,17 @@ pg.types.setTypeParser(20, (val: string) => parseInt(val, 10));
 /** Safely parse a Postgres timestamp string; returns null if invalid. */
 function safeParseTs(val: string | null, assumeUtc: boolean): string | null {
   if (!val || typeof val !== "string") return null;
-  const normalised = assumeUtc
-    ? val.replace(" ", "T") + "Z"
-    : val.replace(" ", "T");
+  let normalised: string;
+  if (assumeUtc) {
+    // TIMESTAMP (no tz) — treat as UTC
+    normalised = val.replace(" ", "T") + "Z";
+  } else {
+    // TIMESTAMPTZ — Postgres returns offset as "+HH" or "+HH:MM"; JS Date
+    // requires "+HH:MM", so pad bare hour-only offsets (e.g. "+00" → "+00:00").
+    normalised = val
+      .replace(" ", "T")
+      .replace(/([+-]\d{2})$/, "$1:00");
+  }
   const d = new Date(normalised);
   if (isNaN(d.getTime())) {
     console.warn("[db] Invalid timestamp from pg:", val);
@@ -153,6 +161,10 @@ async function runInit(pool: pg.Pool) {
       "ALTER TABLE withdrawals ADD COLUMN IF NOT EXISTS method TEXT NOT NULL DEFAULT 'bank'",
       "ALTER TABLE withdrawals ADD COLUMN IF NOT EXISTS wallet_address TEXT",
       "ALTER TABLE withdrawals ADD COLUMN IF NOT EXISTS network TEXT",
+      // Timestamps on trades — added after initial deploy; backfill with NOW()
+      // for any pre-existing rows so formatDate never receives null.
+      "ALTER TABLE trades ADD COLUMN IF NOT EXISTS started_at TIMESTAMPTZ NOT NULL DEFAULT NOW()",
+      "ALTER TABLE trades ADD COLUMN IF NOT EXISTS closed_at TIMESTAMPTZ",
     ];
     for (const q of migrateCols) {
       await client.query(q).catch(() => {});
