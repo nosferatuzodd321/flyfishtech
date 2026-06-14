@@ -32,6 +32,12 @@ export async function GET() {
         "SELECT * FROM messages WHERE user_id = ? ORDER BY created_at ASC",
       )
       .all<MessageRow>(user.id);
+
+    // Record when the user last viewed support so the admin can show "Seen".
+    await db
+      .prepare("UPDATE users SET last_support_seen_at = NOW() WHERE id = ?")
+      .run(user.id);
+
     return apiOk({ messages });
   } catch (e) {
     return handleAuthError(e);

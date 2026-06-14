@@ -165,6 +165,8 @@ async function runInit(pool: pg.Pool) {
       // for any pre-existing rows so formatDate never receives null.
       "ALTER TABLE trades ADD COLUMN IF NOT EXISTS started_at TIMESTAMPTZ NOT NULL DEFAULT NOW()",
       "ALTER TABLE trades ADD COLUMN IF NOT EXISTS closed_at TIMESTAMPTZ",
+      // Track edits on messages so admin UI can show "(edited)".
+      "ALTER TABLE messages ADD COLUMN IF NOT EXISTS edited_at TIMESTAMPTZ",
     ];
     for (const q of migrateCols) {
       await client.query(q).catch(() => {});
@@ -453,6 +455,7 @@ export type MessageRow = {
   sender: "user" | "admin";
   body: string;
   created_at: string;
+  edited_at: string | null;
   attachment_path: string | null;
 };
 

@@ -20,6 +20,14 @@ type Message = {
   body: string;
   attachment_path: string | null;
   created_at: string;
+  edited_at: string | null;
+};
+
+type SelectedUser = {
+  id: number;
+  name: string;
+  email: string;
+  last_support_seen_at: string | null;
 };
 
 const MAX_BYTES = 3 * 1024 * 1024;
@@ -34,17 +42,18 @@ export default function MessagesTab({
   const [loadingThreads, setLoadingThreads] = useState(true);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
-  const [selectedUser, setSelectedUser] = useState<{
-    id: number;
-    name: string;
-    email: string;
-  } | null>(null);
+  const [selectedUser, setSelectedUser] = useState<SelectedUser | null>(null);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [pendingPreview, setPendingPreview] = useState<string | null>(null);
+  const [hoveredId, setHoveredId] = useState<number | null>(null);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editText, setEditText] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const editRef = useRef<HTMLTextAreaElement | null>(null);
   const { show } = useToast();
 
   const loadThreads = useCallback(async () => {
@@ -89,27 +98,28 @@ export default function MessagesTab({
     }
   }, [messages, pendingPreview]);
 
-  // Clean up preview blob URL when it changes/unmounts.
   useEffect(() => {
     return () => {
       if (pendingPreview) URL.revokeObjectURL(pendingPreview);
     };
   }, [pendingPreview]);
 
-  // Reset attachment when switching threads — easy to send to wrong user otherwise.
   useEffect(() => {
     clearAttachment();
     setText("");
+    setEditingId(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedId]);
 
+  useEffect(() => {
+    if (editingId !== null && editRef.current) {
+      editRef.current.focus();
+      editRef.current.selectionStart = editRef.current.value.length;
+    }
+  }, [editingId]);
+
   function clearAttachment() {
-    setPendingFile((cur) => {
-      if (cur) {
-        // intentional: we revoke via the preview effect
-      }
-      return null;
-    });
+    setPendingFile(null);
     setPendingPreview((p) => {
       if (p) URL.revokeObjectURL(p);
       return null;
@@ -178,8 +188,73 @@ export default function MessagesTab({
     }
   }
 
+  async function deleteMessage(msgId: number) {
+    if (!selectedId) return;
+    const res = await fetch(`/api/admin/messages/${selectedId}/${msgId}`, {
+      method: "DELETE",
+    });
+    if (!res.ok) {
+      const d = await res.json().catch(() => ({}));
+      show(d.error || "Failed to delete", "error");
+      return;
+    }
+    await Promise.all([loadThread(selectedId), loadThreads()]);
+  }
+
+  function startEdit(msg: Message) {
+    setEditingId(msg.id);
+    setEditText(msg.body);
+  }
+
+  function cancelEdit() {
+    setEditingId(null);
+    setEditText("");
+  }
+
+  async function saveEdit() {
+    if (!selectedId || editingId == null) return;
+    if (!editText.trim()) {
+      show("Message cannot be empty", "error");
+      return;
+    }
+    setSavingEdit(true);
+    try {
+      const res = await fetch(`/api/admin/messages/${selectedId}/${editingId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ body: editText.trim() }),
+      });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        show(d.error || "Failed to save", "error");
+        return;
+      }
+      setEditingId(null);
+      setEditText("");
+      await loadThread(selectedId);
+    } finally {
+      setSavingEdit(false);
+    }
+  }
+
+  // Find the id of the last admin message that the user has seen, so we
+  // can render the "Seen" tick only on that one (WhatsApp-style).
+  const lastSeenAdminMsgId = (() => {
+    const lss = selectedUser?.last_support_seen_at;
+    if (!lss) return null;
+    const seenTs = new Date(lss).getTime();
+    let result: number | null = null;
+    for (const m of messages) {
+      if (m.sender === "admin" && new Date(m.created_at).getTime() <= seenTs) {
+        result = m.id;
+      }
+    }
+    return result;
+  })();
+
   return (
     <div className="gradient-border rounded-2xl bg-bg-card overflow-hidden grid grid-cols-1 md:grid-cols-[300px_1fr] min-h-[520px]">
+      {/* Thread list */}
       <aside className="border-b md:border-b-0 md:border-r border-border">
         <div className="px-4 py-3 border-b border-border">
           <div className="font-medium text-sm">Conversations</div>
@@ -250,6 +325,7 @@ export default function MessagesTab({
         </div>
       </aside>
 
+      {/* Chat pane */}
       <section className="flex flex-col min-h-[480px]">
         {selectedId == null || !selectedUser ? (
           <div className="flex-1 flex items-center justify-center text-sm text-gray-500 p-10 text-center">
@@ -261,59 +337,190 @@ export default function MessagesTab({
               <div className="font-medium text-sm">{selectedUser.name}</div>
               <div className="text-xs text-gray-500">{selectedUser.email}</div>
             </div>
+
             <div
               ref={scrollerRef}
-              className="flex-1 overflow-y-auto p-4 flex flex-col gap-2 min-h-[320px]"
+              className="flex-1 overflow-y-auto p-4 flex flex-col gap-1 min-h-[320px]"
             >
               {messages.length === 0 ? (
                 <div className="flex-1 flex items-center justify-center text-sm text-gray-500">
                   No messages.
                 </div>
               ) : (
-                messages.map((m) => (
-                  <div
-                    key={m.id}
-                    className={`max-w-[80%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed ${
-                      m.sender === "admin"
-                        ? "self-end bg-accent text-white rounded-br-md"
-                        : "self-start bg-bg-raised border border-border text-gray-100 rounded-bl-md"
-                    }`}
-                  >
-                    {m.attachment_path && (
-                      <a
-                        href={`/api/uploads/${m.attachment_path}`}
-                        target="_blank"
-                        rel="noreferrer noopener"
-                        className="block mb-1.5"
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={`/api/uploads/${m.attachment_path}`}
-                          alt="attachment"
-                          loading="lazy"
-                          className="rounded-lg max-h-56 max-w-full object-contain bg-black/20"
-                        />
-                      </a>
-                    )}
-                    {m.body && (
-                      <div className="whitespace-pre-wrap break-words">
-                        {m.body}
-                      </div>
-                    )}
+                messages.map((m) => {
+                  const isAdmin = m.sender === "admin";
+                  const isEditing = editingId === m.id;
+                  const isHovered = hoveredId === m.id;
+
+                  return (
                     <div
-                      className={`text-[10px] mt-1 ${
-                        m.sender === "admin"
-                          ? "text-white/70"
-                          : "text-gray-500"
-                      }`}
+                      key={m.id}
+                      className={`flex flex-col ${isAdmin ? "items-end" : "items-start"}`}
+                      onMouseEnter={() => setHoveredId(m.id)}
+                      onMouseLeave={() => setHoveredId(null)}
                     >
-                      {m.sender === "admin" ? "You · " : ""}
-                      {formatDate(m.created_at)}
+                      <div className={`flex items-end gap-1.5 max-w-[82%] ${isAdmin ? "flex-row-reverse" : "flex-row"}`}>
+                        {/* Action buttons — visible on hover */}
+                        <div
+                          className={`flex gap-1 mb-1 transition-opacity ${
+                            isHovered && !isEditing ? "opacity-100" : "opacity-0 pointer-events-none"
+                          }`}
+                        >
+                          {isAdmin && (
+                            <button
+                              onClick={() => startEdit(m)}
+                              className="p-1 rounded-md bg-bg-raised border border-border text-gray-400 hover:text-gray-100 hover:border-accent transition-colors"
+                              title="Edit message"
+                            >
+                              <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none">
+                                <path
+                                  d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"
+                                  stroke="currentColor"
+                                  strokeWidth="2"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                />
+                                <path
+                                  d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"
+                                  stroke="currentColor"
+                                  strokeWidth="2"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                />
+                              </svg>
+                            </button>
+                          )}
+                          <button
+                            onClick={() => deleteMessage(m.id)}
+                            className="p-1 rounded-md bg-bg-raised border border-border text-gray-400 hover:text-red-400 hover:border-red-500/40 transition-colors"
+                            title="Delete message"
+                          >
+                            <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none">
+                              <polyline
+                                points="3 6 5 6 21 6"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              />
+                              <path
+                                d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              />
+                              <path
+                                d="M10 11v6M14 11v6"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                              />
+                            </svg>
+                          </button>
+                        </div>
+
+                        {/* Bubble */}
+                        <div
+                          className={`rounded-2xl px-3.5 py-2 text-sm leading-relaxed ${
+                            isAdmin
+                              ? "bg-accent text-white rounded-br-md"
+                              : "bg-bg-raised border border-border text-gray-100 rounded-bl-md"
+                          }`}
+                        >
+                          {m.attachment_path && (
+                            <a
+                              href={`/api/uploads/${m.attachment_path}`}
+                              target="_blank"
+                              rel="noreferrer noopener"
+                              className="block mb-1.5"
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={`/api/uploads/${m.attachment_path}`}
+                                alt="attachment"
+                                loading="lazy"
+                                className="rounded-lg max-h-56 max-w-full object-contain bg-black/20"
+                              />
+                            </a>
+                          )}
+
+                          {isEditing ? (
+                            <div className="flex flex-col gap-2 min-w-[200px]">
+                              <textarea
+                                ref={editRef}
+                                value={editText}
+                                onChange={(e) => setEditText(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter" && !e.shiftKey) {
+                                    e.preventDefault();
+                                    saveEdit();
+                                  }
+                                  if (e.key === "Escape") cancelEdit();
+                                }}
+                                rows={2}
+                                className="resize-none bg-white/10 border border-white/20 rounded-lg px-2.5 py-1.5 text-sm text-white placeholder-white/50 focus:outline-none focus:border-white/50 w-full"
+                              />
+                              <div className="flex gap-1.5 justify-end">
+                                <button
+                                  onClick={cancelEdit}
+                                  className="px-2.5 py-1 rounded-md text-xs bg-white/10 hover:bg-white/20 text-white/80 transition-colors"
+                                >
+                                  Cancel
+                                </button>
+                                <button
+                                  onClick={saveEdit}
+                                  disabled={savingEdit}
+                                  className="px-2.5 py-1 rounded-md text-xs bg-white/20 hover:bg-white/30 text-white font-medium disabled:opacity-50 transition-colors"
+                                >
+                                  {savingEdit ? "Saving…" : "Save"}
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            m.body && (
+                              <div className="whitespace-pre-wrap break-words">
+                                {m.body}
+                              </div>
+                            )
+                          )}
+
+                          {!isEditing && (
+                            <div
+                              className={`text-[10px] mt-1 flex items-center gap-1 ${
+                                isAdmin ? "text-white/60 justify-end" : "text-gray-500"
+                              }`}
+                            >
+                              {isAdmin ? "You · " : ""}
+                              {formatDate(m.created_at)}
+                              {m.edited_at && (
+                                <span className={isAdmin ? "text-white/40" : "text-gray-600"}>
+                                  · edited
+                                </span>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Seen indicator — only on the last admin message the user has read */}
+                      {isAdmin && m.id === lastSeenAdminMsgId && (
+                        <div className="flex items-center gap-0.5 text-[10px] text-accent/70 mt-0.5 mr-0.5">
+                          <svg viewBox="0 0 24 24" className="w-3 h-3" fill="none">
+                            <path d="M20 6L9 17l-5-5" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+                          </svg>
+                          <svg viewBox="0 0 24 24" className="w-3 h-3 -ml-1.5" fill="none">
+                            <path d="M20 6L9 17l-5-5" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+                          </svg>
+                          Seen
+                        </div>
+                      )}
                     </div>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
+
             {pendingPreview && (
               <div className="mx-3 mb-2 flex items-center gap-2 p-2 rounded-lg border border-border bg-bg-raised">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -346,6 +553,7 @@ export default function MessagesTab({
                 </button>
               </div>
             )}
+
             <div className="border-t border-border p-3 flex items-end gap-2">
               <button
                 type="button"

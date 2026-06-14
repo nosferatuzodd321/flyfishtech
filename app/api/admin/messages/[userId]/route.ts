@@ -19,8 +19,8 @@ export async function GET(
 
     const db = await getDb();
     const user = await db
-      .prepare("SELECT id, name, email FROM users WHERE id = ? AND is_admin = 0")
-      .get<Pick<UserRow, "id" | "name" | "email">>(uid);
+      .prepare("SELECT id, name, email, last_support_seen_at FROM users WHERE id = ? AND is_admin = 0")
+      .get<Pick<UserRow, "id" | "name" | "email" | "last_support_seen_at">>(uid);
     if (!user) return apiError("User not found", 404);
 
     const messages = await db
