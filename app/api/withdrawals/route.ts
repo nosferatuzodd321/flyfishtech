@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
     const method = body.method === "crypto" ? "crypto" : "bank";
     const amt = Number(body.amount);
     if (!Number.isFinite(amt) || amt <= 0) return apiError("Invalid amount");
-    if (method === "bank" && amt < 100) return apiError("Minimum withdrawal is ₹100");
+    if (method === "bank" && amt < 100) return apiError("Minimum withdrawal is $100");
     if (method === "crypto" && amt < 1) return apiError("Minimum crypto withdrawal is $1");
 
     const withdrawPassword = body.withdrawPassword;

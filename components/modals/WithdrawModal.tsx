@@ -108,7 +108,7 @@ export default function WithdrawModal({
     const amt = Number(amount);
     if (method === "bank") {
       if (!Number.isFinite(amt) || amt < 100) {
-        setError("Minimum withdrawal is ₹100.");
+        setError("Minimum withdrawal is $100.");
         return;
       }
     } else {
@@ -273,7 +273,7 @@ export default function WithdrawModal({
 
             <div className="grid sm:grid-cols-2 gap-3">
               <Field
-                label="Amount (INR)"
+                label="Amount (USD)"
                 value={amount}
                 onChange={(v) => setAmount(v.replace(/[^\d.]/g, ""))}
                 placeholder="0.00"
@@ -289,7 +289,7 @@ export default function WithdrawModal({
             </div>
 
             <InfoBox>
-              Withdrawals are processed in INR via NEFT/IMPS to the account
+              Withdrawals are processed in USD via bank transfer to the account
               above. Once submitted the amount is held; rejection refunds it
               instantly.
             </InfoBox>
