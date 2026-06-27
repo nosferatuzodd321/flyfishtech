@@ -4,9 +4,11 @@ import { useState } from "react";
 import Modal from "../Modal";
 import { useToast } from "../Toast";
 import { INDIAN_BANKS } from "@/lib/indian-banks";
+import { PAKISTANI_BANKS } from "@/lib/pakistani-banks";
 import { formatInr } from "@/lib/format";
 
 type Method = "bank" | "crypto";
+type Country = "india" | "pakistan";
 
 const NETWORKS = [
   { value: "TRC20", label: "Tron (TRC20)", tag: "Recommended — low fees" },
@@ -34,20 +36,31 @@ export default function WithdrawModal({
 
   // Shared
   const [method, setMethod] = useState<Method>("bank");
+  const [country, setCountry] = useState<Country>("india");
   const [amount, setAmount] = useState("");
   const [withdrawPassword, setWithdrawPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Bank fields
+  // Bank fields — India
   const [bankSelect, setBankSelect] = useState<string>(INDIAN_BANKS[0]);
   const [customBankName, setCustomBankName] = useState("");
-  const bankName =
-    bankSelect === OTHER ? customBankName.trim() : bankSelect;
   const [accountHolder, setAccountHolder] = useState("");
   const [accountNumber, setAccountNumber] = useState("");
   const [confirmAccount, setConfirmAccount] = useState("");
   const [ifsc, setIfsc] = useState("");
+
+  // Bank fields — Pakistan
+  const [pkBankSelect, setPkBankSelect] = useState<string>(PAKISTANI_BANKS[0]);
+  const [pkCustomBankName, setPkCustomBankName] = useState("");
+  const [pkAccountHolder, setPkAccountHolder] = useState("");
+  const [pkIban, setPkIban] = useState("");
+  const [pkConfirmIban, setPkConfirmIban] = useState("");
+
+  const bankName =
+    country === "pakistan"
+      ? pkBankSelect === OTHER ? pkCustomBankName.trim() : pkBankSelect
+      : bankSelect === OTHER ? customBankName.trim() : bankSelect;
 
   // Crypto fields
   const [walletAddress, setWalletAddress] = useState("");
@@ -55,12 +68,18 @@ export default function WithdrawModal({
 
   function reset() {
     setMethod("bank");
+    setCountry("india");
     setBankSelect(INDIAN_BANKS[0]);
     setCustomBankName("");
     setAccountHolder("");
     setAccountNumber("");
     setConfirmAccount("");
     setIfsc("");
+    setPkBankSelect(PAKISTANI_BANKS[0]);
+    setPkCustomBankName("");
+    setPkAccountHolder("");
+    setPkIban("");
+    setPkConfirmIban("");
     setWalletAddress("");
     setNetwork("TRC20");
     setAmount("");
@@ -78,21 +97,45 @@ export default function WithdrawModal({
     setError(null);
 
     if (method === "bank") {
-      if (bankSelect === OTHER && !customBankName.trim()) {
-        setError("Please enter your bank name.");
-        return;
-      }
-      if (accountNumber !== confirmAccount) {
-        setError("Account numbers do not match.");
-        return;
-      }
-      if (!accountHolder.trim()) {
-        setError("Account holder name is required.");
-        return;
-      }
-      if (!ifsc.trim()) {
-        setError("IFSC code is required.");
-        return;
+      if (country === "india") {
+        if (bankSelect === OTHER && !customBankName.trim()) {
+          setError("Please enter your bank name.");
+          return;
+        }
+        if (!accountHolder.trim()) {
+          setError("Account holder name is required.");
+          return;
+        }
+        if (accountNumber !== confirmAccount) {
+          setError("Account numbers do not match.");
+          return;
+        }
+        if (!ifsc.trim()) {
+          setError("IFSC code is required.");
+          return;
+        }
+      } else {
+        if (pkBankSelect === OTHER && !pkCustomBankName.trim()) {
+          setError("Please enter your bank name.");
+          return;
+        }
+        if (!pkAccountHolder.trim()) {
+          setError("Account holder name is required.");
+          return;
+        }
+        const ibanNorm = pkIban.trim().toUpperCase();
+        if (!ibanNorm) {
+          setError("IBAN is required.");
+          return;
+        }
+        if (pkIban.trim().toUpperCase() !== pkConfirmIban.trim().toUpperCase()) {
+          setError("IBANs do not match.");
+          return;
+        }
+        if (!/^PK\d{2}[A-Z]{4}\d{16}$/.test(ibanNorm)) {
+          setError("Invalid IBAN format. Pakistani IBANs start with PK followed by 22 characters (e.g. PK36SCBL0000001123456702).");
+          return;
+        }
       }
     } else {
       if (!walletAddress.trim()) {
@@ -135,10 +178,16 @@ export default function WithdrawModal({
       };
 
       if (method === "bank") {
+        payload.country = country;
         payload.bankName = bankName;
-        payload.accountHolder = accountHolder.trim();
-        payload.accountNumber = accountNumber.trim();
-        payload.ifsc = ifsc.trim().toUpperCase();
+        if (country === "india") {
+          payload.accountHolder = accountHolder.trim();
+          payload.accountNumber = accountNumber.trim();
+          payload.ifsc = ifsc.trim().toUpperCase();
+        } else {
+          payload.accountHolder = pkAccountHolder.trim();
+          payload.iban = pkIban.trim().toUpperCase();
+        }
       } else {
         payload.walletAddress = walletAddress.trim();
         payload.network = network;
@@ -212,64 +261,143 @@ export default function WithdrawModal({
 
         {method === "bank" ? (
           <>
-            {/* ── Bank fields ─────────────────────────────────── */}
-            <div className="grid sm:grid-cols-2 gap-3">
-              <label className="block">
-                <span className="text-xs text-gray-400 mb-1 block">Bank</span>
-                <select
-                  value={bankSelect}
-                  onChange={(e) => setBankSelect(e.target.value)}
-                  className="w-full bg-bg-raised border border-border rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent"
-                >
-                  {INDIAN_BANKS.map((b) => (
-                    <option key={b} value={b}>
-                      {b}
-                    </option>
-                  ))}
-                  <option value={OTHER}>Other (type your bank)</option>
-                </select>
-              </label>
-              <Field
-                label="Account holder name"
-                value={accountHolder}
-                onChange={setAccountHolder}
-                placeholder="As on bank record"
+            {/* ── Country toggle ───────────────────────────────── */}
+            <div className="flex items-center gap-1 p-1 bg-bg-raised border border-border rounded-lg">
+              <CountryBtn
+                active={country === "india"}
+                onClick={() => setCountry("india")}
+                flag="🇮🇳"
+                label="India"
+                currency="INR"
+              />
+              <CountryBtn
+                active={country === "pakistan"}
+                onClick={() => setCountry("pakistan")}
+                flag="🇵🇰"
+                label="Pakistan"
+                currency="PKR"
               />
             </div>
 
-            {bankSelect === OTHER && (
-              <Field
-                label="Bank name"
-                value={customBankName}
-                onChange={setCustomBankName}
-                placeholder="e.g. Cosmos Co-op Bank"
-              />
+            {country === "india" ? (
+              <>
+                {/* ── India bank fields ─────────────────────────── */}
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <label className="block">
+                    <span className="text-xs text-gray-400 mb-1 block">Bank</span>
+                    <select
+                      value={bankSelect}
+                      onChange={(e) => setBankSelect(e.target.value)}
+                      className="w-full bg-bg-raised border border-border rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent"
+                    >
+                      {INDIAN_BANKS.map((b) => (
+                        <option key={b} value={b}>
+                          {b}
+                        </option>
+                      ))}
+                      <option value={OTHER}>Other (type your bank)</option>
+                    </select>
+                  </label>
+                  <Field
+                    label="Account holder name"
+                    value={accountHolder}
+                    onChange={setAccountHolder}
+                    placeholder="As on bank record"
+                  />
+                </div>
+
+                {bankSelect === OTHER && (
+                  <Field
+                    label="Bank name"
+                    value={customBankName}
+                    onChange={setCustomBankName}
+                    placeholder="e.g. Cosmos Co-op Bank"
+                  />
+                )}
+
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <Field
+                    label="Account number"
+                    value={accountNumber}
+                    onChange={(v) => setAccountNumber(v.replace(/\D/g, ""))}
+                    placeholder="0123456789"
+                    mono
+                  />
+                  <Field
+                    label="Confirm account number"
+                    value={confirmAccount}
+                    onChange={(v) => setConfirmAccount(v.replace(/\D/g, ""))}
+                    placeholder="Re-type"
+                    mono
+                  />
+                </div>
+
+                <Field
+                  label="IFSC code"
+                  value={ifsc}
+                  onChange={(v) => setIfsc(v.toUpperCase())}
+                  placeholder="HDFC0001234"
+                  mono
+                />
+              </>
+            ) : (
+              <>
+                {/* ── Pakistan bank fields ──────────────────────── */}
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <label className="block">
+                    <span className="text-xs text-gray-400 mb-1 block">Bank</span>
+                    <select
+                      value={pkBankSelect}
+                      onChange={(e) => setPkBankSelect(e.target.value)}
+                      className="w-full bg-bg-raised border border-border rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent"
+                    >
+                      {PAKISTANI_BANKS.map((b) => (
+                        <option key={b} value={b}>
+                          {b}
+                        </option>
+                      ))}
+                      <option value={OTHER}>Other (type your bank)</option>
+                    </select>
+                  </label>
+                  <Field
+                    label="Account holder name"
+                    value={pkAccountHolder}
+                    onChange={setPkAccountHolder}
+                    placeholder="As on bank record"
+                  />
+                </div>
+
+                {pkBankSelect === OTHER && (
+                  <Field
+                    label="Bank name"
+                    value={pkCustomBankName}
+                    onChange={setPkCustomBankName}
+                    placeholder="e.g. Askari Bank"
+                  />
+                )}
+
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <Field
+                    label="IBAN"
+                    value={pkIban}
+                    onChange={(v) => setPkIban(v.toUpperCase().replace(/\s/g, ""))}
+                    placeholder="PK36SCBL0000001123456702"
+                    mono
+                  />
+                  <Field
+                    label="Confirm IBAN"
+                    value={pkConfirmIban}
+                    onChange={(v) => setPkConfirmIban(v.toUpperCase().replace(/\s/g, ""))}
+                    placeholder="Re-type IBAN"
+                    mono
+                  />
+                </div>
+
+                <InfoBox>
+                  Enter your 24-character Pakistani IBAN (starts with PK). You can find it on your bank statement or mobile banking app.
+                </InfoBox>
+              </>
             )}
-
-            <div className="grid sm:grid-cols-2 gap-3">
-              <Field
-                label="Account number"
-                value={accountNumber}
-                onChange={(v) => setAccountNumber(v.replace(/\D/g, ""))}
-                placeholder="0123456789"
-                mono
-              />
-              <Field
-                label="Confirm account number"
-                value={confirmAccount}
-                onChange={(v) => setConfirmAccount(v.replace(/\D/g, ""))}
-                placeholder="Re-type"
-                mono
-              />
-            </div>
-
-            <Field
-              label="IFSC code"
-              value={ifsc}
-              onChange={(v) => setIfsc(v.toUpperCase())}
-              placeholder="HDFC0001234"
-              mono
-            />
 
             <div className="grid sm:grid-cols-2 gap-3">
               <Field
@@ -389,6 +517,38 @@ function MethodBtn({
     >
       {icon}
       {label}
+    </button>
+  );
+}
+
+function CountryBtn({
+  active,
+  onClick,
+  flag,
+  label,
+  currency,
+}: {
+  active: boolean;
+  onClick: () => void;
+  flag: string;
+  label: string;
+  currency: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium rounded-md transition-colors ${
+        active
+          ? "bg-accent text-white"
+          : "text-gray-400 hover:text-gray-200"
+      }`}
+    >
+      <span className="text-sm">{flag}</span>
+      {label}
+      <span className={`text-xs ${active ? "text-white/70" : "text-gray-500"}`}>
+        {currency}
+      </span>
     </button>
   );
 }

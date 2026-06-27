@@ -60,22 +60,35 @@ export async function POST(req: NextRequest) {
     let network: string | null = null;
 
     if (method === "bank") {
-      const { bankName: bn, accountHolder: ah, accountNumber: an, ifsc: ic } = body;
-      if (!bn || !ah || !an || !ic) {
-        return apiError("All bank fields are required");
-      }
-      const ifscNorm = String(ic).trim().toUpperCase();
-      if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifscNorm)) {
-        return apiError("Invalid IFSC code (e.g. HDFC0001234)");
-      }
-      const accNorm = String(an).trim();
-      if (!/^\d{6,20}$/.test(accNorm)) {
-        return apiError("Invalid account number");
-      }
+      const country = body.country === "pakistan" ? "pakistan" : "india";
+      const { bankName: bn, accountHolder: ah } = body;
+      if (!bn || !ah) return apiError("All bank fields are required");
       bankName = String(bn);
       accountHolder = String(ah);
-      accountNumber = accNorm;
-      ifsc = ifscNorm;
+
+      if (country === "pakistan") {
+        const { iban: ib } = body;
+        if (!ib) return apiError("IBAN is required");
+        const ibanNorm = String(ib).trim().toUpperCase();
+        if (!/^PK\d{2}[A-Z]{4}\d{16}$/.test(ibanNorm)) {
+          return apiError("Invalid IBAN (e.g. PK36SCBL0000001123456702)");
+        }
+        accountNumber = ibanNorm;
+        ifsc = "IBAN-PK";
+      } else {
+        const { accountNumber: an, ifsc: ic } = body;
+        if (!an || !ic) return apiError("All bank fields are required");
+        const ifscNorm = String(ic).trim().toUpperCase();
+        if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifscNorm)) {
+          return apiError("Invalid IFSC code (e.g. HDFC0001234)");
+        }
+        const accNorm = String(an).trim();
+        if (!/^\d{6,20}$/.test(accNorm)) {
+          return apiError("Invalid account number");
+        }
+        accountNumber = accNorm;
+        ifsc = ifscNorm;
+      }
     } else {
       // Crypto withdrawal
       const { walletAddress: wa, network: nw } = body;
