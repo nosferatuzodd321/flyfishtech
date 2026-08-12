@@ -39,12 +39,17 @@ export default function OrderBook({ basePrice }: { basePrice: number }) {
 
   // Regenerate every 2s to feel alive. Using tick as a key into useMemo.
   useEffect(() => {
+    let flashTimer: ReturnType<typeof setTimeout>;
     const id = setInterval(() => {
       setTick((t) => t + 1);
       setFlash(Math.floor(Math.random() * rowsCount * 2));
-      setTimeout(() => setFlash(null), 180);
+      clearTimeout(flashTimer);
+      flashTimer = setTimeout(() => setFlash(null), 180);
     }, 2000);
-    return () => clearInterval(id);
+    return () => {
+      clearInterval(id);
+      clearTimeout(flashTimer);
+    };
   }, []);
 
   const asks = useMemo(

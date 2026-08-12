@@ -88,11 +88,16 @@ export default function WithdrawalsHistory() {
                       ) : (
                         <>
                           {w.bank_name} &middot; ••••{w.account_number.slice(-4)}{" "}
-                          {w.ifsc && w.ifsc !== "IBAN-PK" && (
-                            <>&middot; <span className="font-mono">{w.ifsc}</span></>
-                          )}
+                          {w.ifsc &&
+                            w.ifsc !== "IBAN-PK" &&
+                            w.ifsc !== "MOBILE-PK" && (
+                              <>&middot; <span className="font-mono">{w.ifsc}</span></>
+                            )}
                           {w.ifsc === "IBAN-PK" && (
                             <span className="text-gray-500"> &middot; IBAN</span>
+                          )}
+                          {w.ifsc === "MOBILE-PK" && (
+                            <span className="text-gray-500"> &middot; Mobile wallet</span>
                           )}
                         </>
                       )}

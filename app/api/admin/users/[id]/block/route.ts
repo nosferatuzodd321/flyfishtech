@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { requireAdmin } from "@/lib/auth";
 import { getDb, UserRow } from "@/lib/db";
 import { apiError, apiOk, handleAuthError } from "@/lib/api";
+import { isCsrfSafe } from "@/lib/csrf";
 import { invalidateBlockedIps } from "@/lib/blocked-ips";
 
 // Action vocabulary:
@@ -16,10 +17,11 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
+    if (!isCsrfSafe(req)) return apiError("Bad request", 403);
     await requireAdmin();
     const { id } = await params;
     const userId = Number(id);
-    if (!Number.isFinite(userId)) return apiError("Invalid user id");
+    if (!Number.isInteger(userId) || userId <= 0) return apiError("Invalid user id");
 
     const body = await req.json().catch(() => ({}));
     const action = String(body?.action ?? "block");

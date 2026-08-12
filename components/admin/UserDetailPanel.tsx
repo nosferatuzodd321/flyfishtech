@@ -54,17 +54,22 @@ export default function UserDetailPanel({
   const load = useCallback(async () => {
     if (userId == null) return;
     setLoading(true);
-    const res = await fetch(`/api/admin/users/${userId}`);
-    if (res.ok) {
-      const d = await res.json();
-      setUser(d.user);
-      setTrades(d.trades);
-      setBalanceInput(String(d.user.balance));
-      setAccountBlocked(!!d.accountBlocked);
-      setIpBlocked(!!d.ipBlocked);
+    try {
+      const res = await fetch(`/api/admin/users/${userId}`);
+      if (res.ok) {
+        const d = await res.json();
+        setUser(d.user);
+        setTrades(d.trades);
+        setBalanceInput(String(d.user.balance));
+        setAccountBlocked(!!d.accountBlocked);
+        setIpBlocked(!!d.ipBlocked);
+      }
+    } catch {
+      show("Couldn't load user. Please try again.", "error");
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
-  }, [userId]);
+  }, [userId, show]);
 
   async function performBlockAction(
     action: "block" | "unblock" | "block_ip" | "unblock_ip",
@@ -96,6 +101,8 @@ export default function UserDetailPanel({
               : "IP unblocked.";
       show(msg, "success");
       await load();
+    } catch {
+      show("Network error. Please try again.", "error");
     } finally {
       setBlockBusy(false);
     }
@@ -155,6 +162,8 @@ export default function UserDetailPanel({
       show("Balance updated", "success");
       await load();
       onChanged();
+    } catch {
+      show("Network error. Please try again.", "error");
     } finally {
       setSavingBalance(false);
     }
@@ -412,6 +421,8 @@ function ActiveTradeRow({
       const d = await res.json();
       show(`Trade closed — payout ${formatUsd(d.payout)}`, "success");
       onClosed();
+    } catch {
+      show("Network error. Please try again.", "error");
     } finally {
       setSubmitting(false);
     }

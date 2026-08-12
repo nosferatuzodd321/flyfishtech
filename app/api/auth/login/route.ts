@@ -8,6 +8,11 @@ import { ipGuardResponse } from "@/lib/blocked-ips";
 import { getClientIp } from "@/lib/ip";
 import { isCsrfSafe } from "@/lib/csrf";
 
+// A valid bcrypt hash we compare against when the email is unknown, so the
+// response time doesn't reveal whether an account exists (user enumeration).
+const DUMMY_HASH =
+  "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy";
+
 export async function POST(req: NextRequest) {
   if (!isCsrfSafe(req)) return apiError("Bad request", 403);
   const blocked = await ipGuardResponse(req);
@@ -23,8 +28,11 @@ export async function POST(req: NextRequest) {
 
   const body = await req.json().catch(() => null);
   if (!body) return apiError("Invalid JSON");
-  const { email, password } = body as Record<string, string>;
-  if (!email || !password) return apiError("Email and password required");
+  const { email, password } = body as Record<string, unknown>;
+  if (typeof email !== "string" || typeof password !== "string" || !email || !password) {
+    return apiError("Email and password required");
+  }
+  if (password.length > 200) return apiError("Invalid credentials", 401);
 
   const emailNorm = email.trim().toLowerCase();
   const db = await getDb();
@@ -32,9 +40,10 @@ export async function POST(req: NextRequest) {
     .prepare("SELECT * FROM users WHERE email = ?")
     .get<UserRow>(emailNorm);
 
-  if (!user) return apiError("Invalid credentials", 401);
-  const ok = await bcrypt.compare(password, user.password_hash);
-  if (!ok) return apiError("Invalid credentials", 401);
+  // Always run a bcrypt compare (against a dummy hash when the account is
+  // unknown) so both branches take the same amount of time.
+  const ok = await bcrypt.compare(password, user?.password_hash ?? DUMMY_HASH);
+  if (!user || !ok) return apiError("Invalid credentials", 401);
 
   // Account-level block trumps IP — even if they're on a fresh network,
   // a blocked account can't sign in until an admin un-blocks it.

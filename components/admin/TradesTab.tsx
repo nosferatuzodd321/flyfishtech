@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useToast } from "../Toast";
-import { formatDate, formatUsd, formatDuration } from "@/lib/format";
+import { formatDate, formatUsd, formatDuration, elapsedSince } from "@/lib/format";
 
 type ActiveTrade = {
   id: number;
@@ -26,23 +26,33 @@ export default function TradesTab() {
   const [submitting, setSubmitting] = useState(false);
   const [query, setQuery] = useState("");
 
+  const initialLoad = useRef(true);
   const load = useCallback(async () => {
-    setLoading(true);
     try {
       const res = await fetch("/api/admin/trades");
       if (res.ok) {
         const d = await res.json();
-        setTrades(d.trades);
+        if (Array.isArray(d.trades)) setTrades(d.trades);
       }
+    } catch {
+      // Transient error during polling — keep showing the last good list.
     } finally {
-      setLoading(false);
+      // Only the very first load toggles the full-panel spinner; polls refresh
+      // the table in place so it doesn't blink back to "Loading..." every 15s.
+      if (initialLoad.current) {
+        setLoading(false);
+        initialLoad.current = false;
+      }
     }
   }, []);
 
   useEffect(() => {
     load();
     // Soft poll so a new trade or one closed elsewhere shows up.
-    const i = setInterval(load, 15000);
+    const i = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      load();
+    }, 15000);
     return () => clearInterval(i);
   }, [load]);
 
@@ -300,7 +310,7 @@ export default function TradesTab() {
                         {formatDate(t.started_at)}
                       </td>
                       <td className="px-3 py-3 text-right text-xs text-gray-500">
-                        {formatDuration(Date.now() - new Date(t.started_at).getTime())}
+                        {formatDuration(elapsedSince(t.started_at))}
                       </td>
                     </tr>
                   );

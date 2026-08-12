@@ -1,6 +1,8 @@
+import { NextRequest } from "next/server";
 import { requireUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
-import { apiOk, handleAuthError } from "@/lib/api";
+import { apiError, apiOk, handleAuthError } from "@/lib/api";
+import { isCsrfSafe } from "@/lib/csrf";
 
 // Cheap "is there a new admin reply?" probe used by the floating support
 // button. We compare the user's seen marker (last_support_seen_at) against
@@ -27,14 +29,15 @@ export async function GET() {
   }
 }
 
-export async function POST() {
+export async function POST(req: NextRequest) {
   // Mark all admin messages as seen up to now.
   try {
+    if (!isCsrfSafe(req)) return apiError("Bad request", 403);
     const user = await requireUser();
     const db = await getDb();
     await db
       .prepare(
-        "UPDATE users SET last_support_seen_at = datetime('now') WHERE id = ?",
+        "UPDATE users SET last_support_seen_at = NOW() WHERE id = ?",
       )
       .run(user.id);
     return apiOk({ ok: true });

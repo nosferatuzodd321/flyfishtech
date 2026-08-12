@@ -4,11 +4,18 @@ import { useState } from "react";
 import Modal from "../Modal";
 import { useToast } from "../Toast";
 import { INDIAN_BANKS } from "@/lib/indian-banks";
-import { PAKISTANI_BANKS } from "@/lib/pakistani-banks";
+import {
+  PAKISTANI_BANKS,
+  PK_WALLET_LABEL,
+  normalizePkMobile,
+  type PkMobileWallet,
+} from "@/lib/pakistani-banks";
 import { formatInr } from "@/lib/format";
 
 type Method = "bank" | "crypto";
 type Country = "india" | "pakistan";
+// Within Pakistan, the user picks a bank transfer or a mobile wallet.
+type PkChannel = "bank" | PkMobileWallet;
 
 const NETWORKS = [
   { value: "TRC20", label: "Tron (TRC20)", tag: "Recommended — low fees" },
@@ -51,11 +58,16 @@ export default function WithdrawModal({
   const [ifsc, setIfsc] = useState("");
 
   // Bank fields — Pakistan
+  const [pkChannel, setPkChannel] = useState<PkChannel>("bank");
   const [pkBankSelect, setPkBankSelect] = useState<string>(PAKISTANI_BANKS[0]);
   const [pkCustomBankName, setPkCustomBankName] = useState("");
   const [pkAccountHolder, setPkAccountHolder] = useState("");
   const [pkIban, setPkIban] = useState("");
   const [pkConfirmIban, setPkConfirmIban] = useState("");
+
+  // Mobile-wallet fields — Pakistan (EasyPaisa / JazzCash)
+  const [pkWalletHolder, setPkWalletHolder] = useState("");
+  const [pkWalletPhone, setPkWalletPhone] = useState("");
 
   const bankName =
     country === "pakistan"
@@ -75,11 +87,14 @@ export default function WithdrawModal({
     setAccountNumber("");
     setConfirmAccount("");
     setIfsc("");
+    setPkChannel("bank");
     setPkBankSelect(PAKISTANI_BANKS[0]);
     setPkCustomBankName("");
     setPkAccountHolder("");
     setPkIban("");
     setPkConfirmIban("");
+    setPkWalletHolder("");
+    setPkWalletPhone("");
     setWalletAddress("");
     setNetwork("TRC20");
     setAmount("");
@@ -114,7 +129,7 @@ export default function WithdrawModal({
           setError("IFSC code is required.");
           return;
         }
-      } else {
+      } else if (pkChannel === "bank") {
         if (pkBankSelect === OTHER && !pkCustomBankName.trim()) {
           setError("Please enter your bank name.");
           return;
@@ -136,6 +151,18 @@ export default function WithdrawModal({
           setError("Invalid IBAN format. Pakistani IBANs start with PK followed by 22 characters (e.g. PK36SCBL0000001123456702).");
           return;
         }
+      } else {
+        // EasyPaisa / JazzCash
+        if (!pkWalletHolder.trim()) {
+          setError("Account holder name is required.");
+          return;
+        }
+        if (!normalizePkMobile(pkWalletPhone)) {
+          setError(
+            `Enter a valid ${PK_WALLET_LABEL[pkChannel]} mobile number (e.g. 0300 1234567).`,
+          );
+          return;
+        }
       }
     } else {
       if (!walletAddress.trim()) {
@@ -149,16 +176,9 @@ export default function WithdrawModal({
     }
 
     const amt = Number(amount);
-    if (method === "bank") {
-      if (!Number.isFinite(amt) || amt < 100) {
-        setError("Minimum withdrawal is $100.");
-        return;
-      }
-    } else {
-      if (!Number.isFinite(amt) || amt < 1) {
-        setError("Minimum crypto withdrawal is $1.");
-        return;
-      }
+    if (!Number.isFinite(amt) || amt <= 0) {
+      setError("Enter a valid amount greater than 0.");
+      return;
     }
     if (amt > balance) {
       setError(`Amount exceeds your balance (${formatInr(balance)}).`);
@@ -179,14 +199,20 @@ export default function WithdrawModal({
 
       if (method === "bank") {
         payload.country = country;
-        payload.bankName = bankName;
         if (country === "india") {
+          payload.bankName = bankName;
           payload.accountHolder = accountHolder.trim();
           payload.accountNumber = accountNumber.trim();
           payload.ifsc = ifsc.trim().toUpperCase();
-        } else {
+        } else if (pkChannel === "bank") {
+          payload.bankName = bankName;
           payload.accountHolder = pkAccountHolder.trim();
           payload.iban = pkIban.trim().toUpperCase();
+        } else {
+          // EasyPaisa / JazzCash mobile wallet
+          payload.channel = pkChannel;
+          payload.accountHolder = pkWalletHolder.trim();
+          payload.phone = normalizePkMobile(pkWalletPhone);
         }
       } else {
         payload.walletAddress = walletAddress.trim();
@@ -220,7 +246,12 @@ export default function WithdrawModal({
     }
   }
 
-  const title = method === "bank" ? "Withdraw to bank account" : "Withdraw via crypto (USDT)";
+  const title =
+    method === "crypto"
+      ? "Withdraw via crypto (USDT)"
+      : country === "pakistan" && pkChannel !== "bank"
+        ? `Withdraw to ${PK_WALLET_LABEL[pkChannel]}`
+        : "Withdraw to bank account";
 
   return (
     <Modal open={open} onClose={close} title={title} widthClass="max-w-lg">
@@ -342,60 +373,105 @@ export default function WithdrawModal({
               </>
             ) : (
               <>
-                {/* ── Pakistan bank fields ──────────────────────── */}
-                <div className="grid sm:grid-cols-2 gap-3">
-                  <label className="block">
-                    <span className="text-xs text-gray-400 mb-1 block">Bank</span>
-                    <select
-                      value={pkBankSelect}
-                      onChange={(e) => setPkBankSelect(e.target.value)}
-                      className="w-full bg-bg-raised border border-border rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent"
-                    >
-                      {PAKISTANI_BANKS.map((b) => (
-                        <option key={b} value={b}>
-                          {b}
-                        </option>
-                      ))}
-                      <option value={OTHER}>Other (type your bank)</option>
-                    </select>
-                  </label>
-                  <Field
-                    label="Account holder name"
-                    value={pkAccountHolder}
-                    onChange={setPkAccountHolder}
-                    placeholder="As on bank record"
+                {/* ── Pakistan channel sub-tabs ─────────────────── */}
+                <div className="flex items-center gap-1 p-1 bg-bg-raised border border-border rounded-lg">
+                  <ChannelBtn
+                    active={pkChannel === "bank"}
+                    onClick={() => setPkChannel("bank")}
+                    label="Bank"
+                  />
+                  <ChannelBtn
+                    active={pkChannel === "easypaisa"}
+                    onClick={() => setPkChannel("easypaisa")}
+                    label="EasyPaisa"
+                  />
+                  <ChannelBtn
+                    active={pkChannel === "jazzcash"}
+                    onClick={() => setPkChannel("jazzcash")}
+                    label="JazzCash"
                   />
                 </div>
 
-                {pkBankSelect === OTHER && (
-                  <Field
-                    label="Bank name"
-                    value={pkCustomBankName}
-                    onChange={setPkCustomBankName}
-                    placeholder="e.g. Askari Bank"
-                  />
+                {pkChannel === "bank" ? (
+                  <>
+                    {/* ── Pakistan bank fields ──────────────────── */}
+                    <div className="grid sm:grid-cols-2 gap-3">
+                      <label className="block">
+                        <span className="text-xs text-gray-400 mb-1 block">Bank</span>
+                        <select
+                          value={pkBankSelect}
+                          onChange={(e) => setPkBankSelect(e.target.value)}
+                          className="w-full bg-bg-raised border border-border rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent"
+                        >
+                          {PAKISTANI_BANKS.map((b) => (
+                            <option key={b} value={b}>
+                              {b}
+                            </option>
+                          ))}
+                          <option value={OTHER}>Other (type your bank)</option>
+                        </select>
+                      </label>
+                      <Field
+                        label="Account holder name"
+                        value={pkAccountHolder}
+                        onChange={setPkAccountHolder}
+                        placeholder="As on bank record"
+                      />
+                    </div>
+
+                    {pkBankSelect === OTHER && (
+                      <Field
+                        label="Bank name"
+                        value={pkCustomBankName}
+                        onChange={setPkCustomBankName}
+                        placeholder="e.g. Askari Bank"
+                      />
+                    )}
+
+                    <div className="grid sm:grid-cols-2 gap-3">
+                      <Field
+                        label="IBAN"
+                        value={pkIban}
+                        onChange={(v) => setPkIban(v.toUpperCase().replace(/\s/g, ""))}
+                        placeholder="PK36SCBL0000001123456702"
+                        mono
+                      />
+                      <Field
+                        label="Confirm IBAN"
+                        value={pkConfirmIban}
+                        onChange={(v) => setPkConfirmIban(v.toUpperCase().replace(/\s/g, ""))}
+                        placeholder="Re-type IBAN"
+                        mono
+                      />
+                    </div>
+
+                    <InfoBox>
+                      Enter your 24-character Pakistani IBAN (starts with PK). You can find it on your bank statement or mobile banking app.
+                    </InfoBox>
+                  </>
+                ) : (
+                  <>
+                    {/* ── EasyPaisa / JazzCash fields ───────────── */}
+                    <Field
+                      label="Account holder name"
+                      value={pkWalletHolder}
+                      onChange={setPkWalletHolder}
+                      placeholder="As registered on the account"
+                    />
+                    <Field
+                      label={`${PK_WALLET_LABEL[pkChannel]} mobile number`}
+                      value={pkWalletPhone}
+                      onChange={(v) => setPkWalletPhone(v.replace(/[^\d+\s-]/g, ""))}
+                      placeholder="0300 1234567"
+                      mono
+                    />
+                    <InfoBox>
+                      Enter the mobile number registered with your{" "}
+                      {PK_WALLET_LABEL[pkChannel]} account. Make sure it&apos;s
+                      correct — funds are sent directly to this number.
+                    </InfoBox>
+                  </>
                 )}
-
-                <div className="grid sm:grid-cols-2 gap-3">
-                  <Field
-                    label="IBAN"
-                    value={pkIban}
-                    onChange={(v) => setPkIban(v.toUpperCase().replace(/\s/g, ""))}
-                    placeholder="PK36SCBL0000001123456702"
-                    mono
-                  />
-                  <Field
-                    label="Confirm IBAN"
-                    value={pkConfirmIban}
-                    onChange={(v) => setPkConfirmIban(v.toUpperCase().replace(/\s/g, ""))}
-                    placeholder="Re-type IBAN"
-                    mono
-                  />
-                </div>
-
-                <InfoBox>
-                  Enter your 24-character Pakistani IBAN (starts with PK). You can find it on your bank statement or mobile banking app.
-                </InfoBox>
               </>
             )}
 
@@ -417,9 +493,8 @@ export default function WithdrawModal({
             </div>
 
             <InfoBox>
-              Withdrawals are processed in USD via bank transfer to the account
-              above. Once submitted the amount is held; rejection refunds it
-              instantly.
+              Withdrawals are processed in USD to the details above. Once
+              submitted the amount is held; rejection refunds it instantly.
             </InfoBox>
           </>
         ) : (
@@ -549,6 +624,28 @@ function CountryBtn({
       <span className={`text-xs ${active ? "text-white/70" : "text-gray-500"}`}>
         {currency}
       </span>
+    </button>
+  );
+}
+
+function ChannelBtn({
+  active,
+  onClick,
+  label,
+}: {
+  active: boolean;
+  onClick: () => void;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`flex-1 px-3 py-2 text-xs font-medium rounded-md transition-colors ${
+        active ? "bg-accent text-white" : "text-gray-400 hover:text-gray-200"
+      }`}
+    >
+      {label}
     </button>
   );
 }

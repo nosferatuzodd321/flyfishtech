@@ -35,10 +35,14 @@ export default function SupportModal({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const load = useCallback(async () => {
-    const res = await fetch("/api/messages");
-    if (res.ok) {
-      const data = await res.json();
-      setMessages(data.messages);
+    try {
+      const res = await fetch("/api/messages");
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.messages)) setMessages(data.messages);
+      }
+    } catch {
+      // Transient error — keep the current thread.
     }
   }, []);
 
@@ -46,7 +50,10 @@ export default function SupportModal({
     if (!open) return;
     setLoading(true);
     load().finally(() => setLoading(false));
-    const i = setInterval(load, 4000);
+    const i = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      load();
+    }, 8000);
     return () => clearInterval(i);
   }, [open, load]);
 

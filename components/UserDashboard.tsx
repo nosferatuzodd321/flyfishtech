@@ -47,25 +47,42 @@ export default function UserDashboard({ user: initialUser }: { user: User }) {
   const [supportOpen, setSupportOpen] = useState(false);
 
   const refresh = useCallback(async () => {
-    const [meRes, tradesRes] = await Promise.all([
-      fetch("/api/me"),
-      fetch("/api/trades"),
-    ]);
-    if (meRes.ok) {
-      const m = await meRes.json();
-      setUser((u) => ({ ...u, balance: m.balance, name: m.name }));
+    try {
+      const [meRes, tradesRes] = await Promise.all([
+        fetch("/api/me"),
+        fetch("/api/trades"),
+      ]);
+      if (meRes.ok) {
+        const m = await meRes.json();
+        setUser((u) => ({ ...u, balance: m.balance, name: m.name }));
+      }
+      if (tradesRes.ok) {
+        const t = await tradesRes.json();
+        if (Array.isArray(t.trades)) setTrades(t.trades);
+      }
+    } catch {
+      // Transient network error — keep the last known state, try again next tick.
+    } finally {
+      setLoading(false);
     }
-    if (tradesRes.ok) {
-      const t = await tradesRes.json();
-      setTrades(t.trades);
-    }
-    setLoading(false);
   }, []);
 
   useEffect(() => {
     refresh();
-    const interval = setInterval(refresh, 5000);
-    return () => clearInterval(interval);
+    // Poll every 15s, but skip while the tab is backgrounded to avoid
+    // needless DB load, and refresh immediately when it regains focus.
+    const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      refresh();
+    }, 15000);
+    const onVis = () => {
+      if (!document.hidden) refresh();
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVis);
+    };
   }, [refresh]);
 
   const active = trades.filter((t) => t.status === "ongoing");

@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { requireAdmin } from "@/lib/auth";
 import { getDb, WithdrawalRow } from "@/lib/db";
 import { apiError, apiOk, handleAuthError } from "@/lib/api";
+import { isCsrfSafe } from "@/lib/csrf";
 import { notifyUser as pushUser } from "@/lib/push";
 import { emitToUser } from "@/lib/notifications";
 
@@ -10,10 +11,11 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
+    if (!isCsrfSafe(req)) return apiError("Bad request", 403);
     await requireAdmin();
     const { id } = await params;
     const wid = Number(id);
-    if (!Number.isFinite(wid)) return apiError("Invalid withdrawal id");
+    if (!Number.isInteger(wid) || wid <= 0) return apiError("Invalid withdrawal id");
 
     const body = await req.json().catch(() => ({}));
     const action = String(body?.action ?? "");
@@ -33,13 +35,18 @@ export async function POST(
     }
 
     if (action === "approve") {
-      await db
+      // Guard the transition on the current status so a double-click / two
+      // admins acting at once can't process the same withdrawal twice.
+      const upd = await db
         .prepare(
           `UPDATE withdrawals
              SET status = 'approved', note = ?, processed_at = NOW()
-             WHERE id = ?`,
+             WHERE id = ? AND status = 'pending'`,
         )
         .run(note, wid);
+      if (upd.changes === 0) {
+        return apiError("This withdrawal has already been processed");
+      }
 
       // ── Real-time SSE → user ─────────────────────────────────────────
       emitToUser(row.user_id, {
@@ -59,18 +66,27 @@ export async function POST(
       }).catch(() => {});
     } else {
       const tx = db.transaction(async (txDb) => {
-        await txDb
+        // Only refund if THIS call is the one that flips pending → rejected.
+        const upd = await txDb
           .prepare(
             `UPDATE withdrawals
                SET status = 'rejected', note = ?, processed_at = NOW()
-               WHERE id = ?`,
+               WHERE id = ? AND status = 'pending'`,
           )
           .run(note, wid);
+        if (upd.changes === 0) throw new Error("ALREADY_PROCESSED");
         await txDb
           .prepare("UPDATE users SET balance = balance + ? WHERE id = ?")
           .run(row.amount, row.user_id);
       });
-      await tx();
+      try {
+        await tx();
+      } catch (e) {
+        if (e instanceof Error && e.message === "ALREADY_PROCESSED") {
+          return apiError("This withdrawal has already been processed");
+        }
+        throw e;
+      }
 
       const reason = note?.trim()
         ? `Rejected: ${note.trim().slice(0, 80)}`

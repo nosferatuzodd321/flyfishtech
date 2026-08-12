@@ -40,6 +40,8 @@ export default function AccountClient() {
       setCurrent("");
       setNext("");
       setConfirm("");
+    } catch {
+      show("Network error. Please try again.", "error");
     } finally {
       setSaving(false);
     }

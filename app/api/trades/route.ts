@@ -78,8 +78,10 @@ export async function POST(req: NextRequest) {
       entry_price?: number;
     };
     if (!coin || !ALLOWED_COINS.includes(coin)) return apiError("Invalid coin");
-    const amt = Number(amount);
-    if (!Number.isFinite(amt) || amt <= 0) return apiError("Invalid amount");
+    const amtRaw = Number(amount);
+    if (!Number.isFinite(amtRaw) || amtRaw <= 0) return apiError("Invalid amount");
+    // Round to cents so repeated float arithmetic can't drift the balance.
+    const amt = Math.round(amtRaw * 100) / 100;
     if (amt < 1) return apiError("Minimum trade amount is $1");
 
     const side =
@@ -95,15 +97,18 @@ export async function POST(req: NextRequest) {
 
     let trade: TradeRow | null = null;
     const tx = db.transaction(async (txDb) => {
-      const row = await txDb
-        .prepare("SELECT balance FROM users WHERE id = ?")
-        .get<{ balance: number }>(user.id);
-      if (!row) throw new Error("USER_NOT_FOUND");
-      if (row.balance < amt) throw new Error("INSUFFICIENT_FUNDS");
-
-      await txDb
-        .prepare("UPDATE users SET balance = balance - ? WHERE id = ?")
-        .run(amt, user.id);
+      // Atomic, self-guarding debit so concurrent trades can't overdraw.
+      const debit = await txDb
+        .prepare(
+          "UPDATE users SET balance = balance - ? WHERE id = ? AND balance >= ?",
+        )
+        .run(amt, user.id, amt);
+      if (debit.changes === 0) {
+        const exists = await txDb
+          .prepare("SELECT 1 AS x FROM users WHERE id = ?")
+          .get<{ x: number }>(user.id);
+        throw new Error(exists ? "INSUFFICIENT_FUNDS" : "USER_NOT_FOUND");
+      }
       const result = await txDb
         .prepare(
           "INSERT INTO trades (user_id, coin, amount, status, side, leverage, entry_price) VALUES (?, ?, ?, 'ongoing', ?, ?, ?)"

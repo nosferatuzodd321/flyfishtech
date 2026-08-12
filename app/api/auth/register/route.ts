@@ -24,18 +24,30 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null);
   if (!body) return apiError("Invalid JSON");
   const { name, email, password, withdrawPassword, invitationCode } =
-    body as Record<string, string>;
+    body as Record<string, unknown>;
 
-  if (!name || !email || !password || !withdrawPassword || !invitationCode) {
+  if (
+    typeof name !== "string" ||
+    typeof email !== "string" ||
+    typeof password !== "string" ||
+    typeof withdrawPassword !== "string" ||
+    typeof invitationCode !== "string" ||
+    !name.trim() ||
+    !email ||
+    !password ||
+    !withdrawPassword ||
+    !invitationCode.trim()
+  ) {
     return apiError(
       "All fields are required — name, email, password, withdrawal password, and invitation code.",
     );
   }
-  if (password.length < 6) {
-    return apiError("Password must be at least 6 characters");
+  const nameNorm = name.trim().slice(0, 80);
+  if (password.length < 6 || password.length > 200) {
+    return apiError("Password must be between 6 and 200 characters");
   }
-  if (withdrawPassword.length < 4) {
-    return apiError("Withdrawal password must be at least 4 characters");
+  if (withdrawPassword.length < 4 || withdrawPassword.length > 200) {
+    return apiError("Withdrawal password must be between 4 and 200 characters");
   }
   if (withdrawPassword === password) {
     return apiError("Withdrawal password must differ from your login password");
@@ -71,7 +83,7 @@ export async function POST(req: NextRequest) {
        VALUES (?, ?, ?, 0, 0, ?, ?, ?)`,
     )
     .run(
-      name.trim(),
+      nameNorm,
       emailNorm,
       hash,
       withdrawHash,

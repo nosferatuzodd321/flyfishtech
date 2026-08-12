@@ -18,10 +18,32 @@ const LS_SEEN_KEY = "tradilium_notif_seen_at";
 
 // ── Audio / haptics ─────────────────────────────────────────────────────────
 
+// Reuse a single AudioContext for the whole session. Creating one per
+// notification leaks contexts and hits the browser's ~6-context cap, after
+// which `new AudioContext()` throws and the sound silently dies.
+let _audioCtx: AudioContext | null = null;
+function getAudioCtx(): AudioContext | null {
+  try {
+    if (!_audioCtx) {
+      const Ctor =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext })
+          .webkitAudioContext;
+      if (!Ctor) return null;
+      _audioCtx = new Ctor();
+    }
+    if (_audioCtx.state === "suspended") _audioCtx.resume().catch(() => {});
+    return _audioCtx;
+  } catch {
+    return null;
+  }
+}
+
 function playNotifSound() {
   try {
-    const ctx = new AudioContext();
-    function tone(freq: number, start: number, dur: number, vol: number) {
+    const ctx = getAudioCtx();
+    if (!ctx) return;
+    const tone = (freq: number, start: number, dur: number, vol: number) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.connect(gain);
@@ -36,7 +58,7 @@ function playNotifSound() {
       );
       osc.start(ctx.currentTime + start);
       osc.stop(ctx.currentTime + start + dur + 0.05);
-    }
+    };
     tone(880, 0, 0.22, 0.3);
     tone(660, 0.16, 0.32, 0.2);
   } catch {

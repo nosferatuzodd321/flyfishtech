@@ -52,10 +52,21 @@ export function formatCompact(n: number): string {
   }).format(n);
 }
 
-function parseSafe(iso: string | null | undefined): Date | null {
+export function parseSafe(iso: string | null | undefined): Date | null {
   if (!iso || typeof iso !== "string") return null;
   const d = new Date(iso.includes("Z") ? iso : iso.replace(" ", "T") + "Z");
   return isNaN(d.getTime()) ? null : d;
+}
+
+/**
+ * Milliseconds elapsed since an ISO timestamp (clamped at 0). Uses the same
+ * lenient parser as the formatters so a space-separated / no-Z timestamp from
+ * Postgres doesn't yield NaN on Safari or a wrong value in Chrome.
+ */
+export function elapsedSince(iso: string | null | undefined): number {
+  const d = parseSafe(iso);
+  if (!d) return 0;
+  return Math.max(0, Date.now() - d.getTime());
 }
 
 export function formatDate(iso: string | null | undefined): string {

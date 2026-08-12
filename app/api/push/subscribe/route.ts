@@ -4,6 +4,33 @@ import { getDb } from "@/lib/db";
 import { apiError, apiOk, handleAuthError } from "@/lib/api";
 import { isCsrfSafe } from "@/lib/csrf";
 
+// Only accept endpoints on known Web Push provider hosts. The endpoint is used
+// as the target of a server-side POST when we notify the user, so an arbitrary
+// URL here would be an SSRF primitive into internal infrastructure.
+const PUSH_HOST_SUFFIXES = [
+  "push.services.mozilla.com",
+  "fcm.googleapis.com",
+  "android.googleapis.com",
+  "push.apple.com", // web.push.apple.com
+  "notify.windows.com",
+  "push.microsoft.com",
+];
+
+function isValidPushEndpoint(endpoint: string): boolean {
+  if (endpoint.length > 1024) return false;
+  let url: URL;
+  try {
+    url = new URL(endpoint);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== "https:") return false;
+  const host = url.hostname.toLowerCase();
+  return PUSH_HOST_SUFFIXES.some(
+    (suf) => host === suf || host.endsWith("." + suf),
+  );
+}
+
 /** Save or update a push subscription for the current user. */
 export async function POST(req: NextRequest) {
   try {
@@ -24,6 +51,12 @@ export async function POST(req: NextRequest) {
       typeof keys?.auth !== "string"
     ) {
       return apiError("Invalid subscription object");
+    }
+    if (!isValidPushEndpoint(endpoint)) {
+      return apiError("Unsupported push endpoint");
+    }
+    if (keys.p256dh.length > 256 || keys.auth.length > 256) {
+      return apiError("Invalid subscription keys");
     }
 
     const db = await getDb();

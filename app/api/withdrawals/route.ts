@@ -6,6 +6,7 @@ import { apiError, apiOk, assertSiteOpen, handleAuthError } from "@/lib/api";
 import { rateLimitOrResponse } from "@/lib/ratelimit";
 import { ipGuardResponse } from "@/lib/blocked-ips";
 import { isCsrfSafe } from "@/lib/csrf";
+import { PK_WALLET_LABEL, normalizePkMobile } from "@/lib/pakistani-banks";
 
 export async function GET() {
   try {
@@ -41,10 +42,11 @@ export async function POST(req: NextRequest) {
     if (!body) return apiError("Invalid JSON");
 
     const method = body.method === "crypto" ? "crypto" : "bank";
-    const amt = Number(body.amount);
-    if (!Number.isFinite(amt) || amt <= 0) return apiError("Invalid amount");
-    if (method === "bank" && amt < 100) return apiError("Minimum withdrawal is $100");
-    if (method === "crypto" && amt < 1) return apiError("Minimum crypto withdrawal is $1");
+    const amtRaw = Number(body.amount);
+    if (!Number.isFinite(amtRaw) || amtRaw <= 0) return apiError("Invalid amount");
+    // Round to cents so float dust can't create un-withdrawable balances.
+    const amt = Math.round(amtRaw * 100) / 100;
+    if (amt <= 0) return apiError("Invalid amount");
 
     const withdrawPassword = body.withdrawPassword;
     if (!withdrawPassword) {
@@ -61,13 +63,32 @@ export async function POST(req: NextRequest) {
 
     if (method === "bank") {
       const country = body.country === "pakistan" ? "pakistan" : "india";
-      const { bankName: bn, accountHolder: ah } = body;
-      if (!bn || !ah) return apiError("All bank fields are required");
-      bankName = String(bn);
-      accountHolder = String(ah);
+      // Pakistan additionally supports mobile wallets (EasyPaisa / JazzCash).
+      const channel =
+        country === "pakistan" &&
+        (body.channel === "easypaisa" || body.channel === "jazzcash")
+          ? (body.channel as "easypaisa" | "jazzcash")
+          : "bank";
 
-      if (country === "pakistan") {
-        const { iban: ib } = body;
+      const ah = String(body.accountHolder ?? "").trim();
+      if (!ah) return apiError("Account holder name is required");
+      accountHolder = ah.slice(0, 120);
+
+      if (country === "pakistan" && channel !== "bank") {
+        // ── EasyPaisa / JazzCash mobile wallet ──
+        const phoneNorm = normalizePkMobile(body.phone);
+        if (!phoneNorm) {
+          return apiError("Invalid mobile number (e.g. 03XXXXXXXXX)");
+        }
+        bankName = PK_WALLET_LABEL[channel];
+        accountNumber = phoneNorm;
+        ifsc = "MOBILE-PK";
+      } else if (country === "pakistan") {
+        // ── Pakistan bank (IBAN) ──
+        const bn = String(body.bankName ?? "").trim();
+        if (!bn) return apiError("Bank name is required");
+        bankName = bn.slice(0, 120);
+        const ib = body.iban;
         if (!ib) return apiError("IBAN is required");
         const ibanNorm = String(ib).trim().toUpperCase();
         if (!/^PK\d{2}[A-Z]{4}\d{16}$/.test(ibanNorm)) {
@@ -76,6 +97,10 @@ export async function POST(req: NextRequest) {
         accountNumber = ibanNorm;
         ifsc = "IBAN-PK";
       } else {
+        // ── India bank ──
+        const bn = String(body.bankName ?? "").trim();
+        if (!bn) return apiError("Bank name is required");
+        bankName = bn.slice(0, 120);
         const { accountNumber: an, ifsc: ic } = body;
         if (!an || !ic) return apiError("All bank fields are required");
         const ifscNorm = String(ic).trim().toUpperCase();
@@ -127,15 +152,19 @@ export async function POST(req: NextRequest) {
     let withdrawal: WithdrawalRow | null = null;
 
     const tx = db.transaction(async (txDb) => {
-      const row = await txDb
-        .prepare("SELECT balance FROM users WHERE id = ?")
-        .get<{ balance: number }>(user.id);
-      if (!row) throw new Error("USER_NOT_FOUND");
-      if (row.balance < amt) throw new Error("INSUFFICIENT_FUNDS");
-
-      await txDb
-        .prepare("UPDATE users SET balance = balance - ? WHERE id = ?")
-        .run(amt, user.id);
+      // Atomic, self-guarding debit: the row is only updated when the balance
+      // still covers the amount, so two concurrent withdrawals can't overdraw.
+      const debit = await txDb
+        .prepare(
+          "UPDATE users SET balance = balance - ? WHERE id = ? AND balance >= ?",
+        )
+        .run(amt, user.id, amt);
+      if (debit.changes === 0) {
+        const exists = await txDb
+          .prepare("SELECT 1 AS x FROM users WHERE id = ?")
+          .get<{ x: number }>(user.id);
+        throw new Error(exists ? "INSUFFICIENT_FUNDS" : "USER_NOT_FOUND");
+      }
 
       const result = await txDb
         .prepare(

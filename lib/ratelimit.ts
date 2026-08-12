@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getClientIp } from "./ip";
 
 /**
  * Minimal in-memory sliding-window rate limiter.
@@ -49,16 +50,6 @@ export type RateLimitResult = {
   resetInMs: number;
 };
 
-function identify(req: NextRequest): string {
-  const fwd = req.headers.get("x-forwarded-for");
-  if (fwd) return fwd.split(",")[0]!.trim();
-  return (
-    req.headers.get("x-real-ip") ??
-    req.headers.get("cf-connecting-ip") ??
-    "unknown"
-  );
-}
-
 export function rateLimit(
   req: NextRequest,
   opts: RateLimitOptions,
@@ -66,7 +57,7 @@ export function rateLimit(
   const now = Date.now();
   sweep(now);
 
-  const ip = identify(req);
+  const ip = getClientIp(req);
   const key = `${opts.bucket}:${ip}`;
   const windowStart = now - opts.windowMs;
 

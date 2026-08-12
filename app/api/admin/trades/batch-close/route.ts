@@ -6,6 +6,9 @@ import { isCsrfSafe } from "@/lib/csrf";
 import { notifyUser as pushUser } from "@/lib/push";
 import { emitToUser } from "@/lib/notifications";
 
+// Sanity ceiling so a fat-fingered multiplier can't credit an absurd payout.
+const MAX_MULTIPLIER = 1000;
+
 /**
  * Close multiple ongoing trades in one shot. All selected trades are closed
  * at the same `multiplier`. Skips trades that are already closed (the user
@@ -20,14 +23,19 @@ export async function POST(req: NextRequest) {
     if (!body) return apiError("Invalid JSON");
 
     const multiplier = Number(body.multiplier);
-    if (!Number.isFinite(multiplier) || multiplier < 0) {
-      return apiError("Invalid multiplier");
+    if (!Number.isFinite(multiplier) || multiplier < 0 || multiplier > MAX_MULTIPLIER) {
+      return apiError(`Invalid multiplier (0–${MAX_MULTIPLIER})`);
     }
 
     const ids = Array.isArray(body.tradeIds) ? body.tradeIds : [];
-    const cleanIds = ids
-      .map((v: unknown) => Number(v))
-      .filter((n: number) => Number.isFinite(n) && n > 0);
+    // Dedupe so a repeated id can't be paid out twice within one request.
+    const cleanIds = [
+      ...new Set(
+        ids
+          .map((v: unknown) => Number(v))
+          .filter((n: number) => Number.isInteger(n) && n > 0),
+      ),
+    ] as number[];
 
     if (cleanIds.length === 0) return apiError("No trades selected");
     if (cleanIds.length > 500) return apiError("Too many trades selected (max 500)");
@@ -49,7 +57,7 @@ export async function POST(req: NextRequest) {
           continue;
         }
 
-        const payout = trade.amount * multiplier;
+        const payout = Math.round(trade.amount * multiplier * 100) / 100;
 
         let exitPrice: number | null = null;
         if (trade.entry_price && Number.isFinite(trade.entry_price)) {
@@ -60,11 +68,16 @@ export async function POST(req: NextRequest) {
           exitPrice = trade.entry_price * (1 + directional);
         }
 
-        await txDb
+        // Guard on status so a concurrent single/batch close can't double-pay.
+        const upd = await txDb
           .prepare(
-            "UPDATE trades SET status = 'closed', multiplier = ?, payout = ?, exit_price = ?, closed_at = NOW() WHERE id = ?",
+            "UPDATE trades SET status = 'closed', multiplier = ?, payout = ?, exit_price = ?, closed_at = NOW() WHERE id = ? AND status = 'ongoing'",
           )
           .run(multiplier, payout, exitPrice, tradeId);
+        if (upd.changes === 0) {
+          skipped.push(tradeId);
+          continue;
+        }
 
         await txDb
           .prepare("UPDATE users SET balance = balance + ? WHERE id = ?")

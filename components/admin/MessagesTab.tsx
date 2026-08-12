@@ -51,33 +51,46 @@ export default function MessagesTab({
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editText, setEditText] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const editRef = useRef<HTMLTextAreaElement | null>(null);
   const { show } = useToast();
 
   const loadThreads = useCallback(async () => {
-    const res = await fetch("/api/admin/messages");
-    if (res.ok) {
-      const d = await res.json();
-      setThreads(d.threads);
-      onThreadsChanged?.();
+    try {
+      const res = await fetch("/api/admin/messages");
+      if (res.ok) {
+        const d = await res.json();
+        if (Array.isArray(d.threads)) setThreads(d.threads);
+        onThreadsChanged?.();
+      }
+    } catch {
+      // Transient poll error — keep the current list.
+    } finally {
+      setLoadingThreads(false);
     }
-    setLoadingThreads(false);
   }, [onThreadsChanged]);
 
   const loadThread = useCallback(async (userId: number) => {
-    const res = await fetch(`/api/admin/messages/${userId}`);
-    if (res.ok) {
-      const d = await res.json();
-      setMessages(d.messages);
-      setSelectedUser(d.user);
+    try {
+      const res = await fetch(`/api/admin/messages/${userId}`);
+      if (res.ok) {
+        const d = await res.json();
+        setMessages(d.messages);
+        setSelectedUser(d.user);
+      }
+    } catch {
+      // Transient poll error — keep the current thread.
     }
   }, []);
 
   useEffect(() => {
     loadThreads();
-    const i = setInterval(loadThreads, 5000);
+    const i = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      loadThreads();
+    }, 10000);
     return () => clearInterval(i);
   }, [loadThreads]);
 
@@ -88,7 +101,10 @@ export default function MessagesTab({
       return;
     }
     loadThread(selectedId);
-    const i = setInterval(() => loadThread(selectedId), 4000);
+    const i = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      loadThread(selectedId);
+    }, 8000);
     return () => clearInterval(i);
   }, [selectedId, loadThread]);
 
@@ -189,16 +205,24 @@ export default function MessagesTab({
   }
 
   async function deleteMessage(msgId: number) {
-    if (!selectedId) return;
-    const res = await fetch(`/api/admin/messages/${selectedId}/${msgId}`, {
-      method: "DELETE",
-    });
-    if (!res.ok) {
-      const d = await res.json().catch(() => ({}));
-      show(d.error || "Failed to delete", "error");
-      return;
+    if (!selectedId || deletingId) return;
+    if (!confirm("Delete this message? This can't be undone.")) return;
+    setDeletingId(msgId);
+    try {
+      const res = await fetch(`/api/admin/messages/${selectedId}/${msgId}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        show(d.error || "Failed to delete", "error");
+        return;
+      }
+      await Promise.all([loadThread(selectedId), loadThreads()]);
+    } catch {
+      show("Network error.", "error");
+    } finally {
+      setDeletingId(null);
     }
-    await Promise.all([loadThread(selectedId), loadThreads()]);
   }
 
   function startEdit(msg: Message) {
@@ -392,7 +416,8 @@ export default function MessagesTab({
                           )}
                           <button
                             onClick={() => deleteMessage(m.id)}
-                            className="p-1 rounded-md bg-bg-raised border border-border text-gray-400 hover:text-red-400 hover:border-red-500/40 transition-colors"
+                            disabled={deletingId === m.id}
+                            className="p-1 rounded-md bg-bg-raised border border-border text-gray-400 hover:text-red-400 hover:border-red-500/40 transition-colors disabled:opacity-40"
                             title="Delete message"
                           >
                             <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none">

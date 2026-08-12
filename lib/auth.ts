@@ -42,12 +42,19 @@ export type SessionPayload = {
 };
 
 export function signToken(payload: SessionPayload): string {
-  return jwt.sign(payload, getSecret(), { expiresIn: MAX_AGE });
+  return jwt.sign(payload, getSecret(), {
+    expiresIn: MAX_AGE,
+    algorithm: "HS256",
+  });
 }
 
 export function verifyToken(token: string): SessionPayload | null {
   try {
-    const decoded = jwt.verify(token, getSecret()) as SessionPayload;
+    // Pin the algorithm so a forged token can't downgrade to "none" or swap
+    // to an asymmetric alg (algorithm-confusion hardening).
+    const decoded = jwt.verify(token, getSecret(), {
+      algorithms: ["HS256"],
+    }) as SessionPayload;
     return decoded;
   } catch {
     return null;

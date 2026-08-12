@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useToast } from "./Toast";
 
 const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "";
 
@@ -20,6 +21,7 @@ type State = "unsupported" | "unconfigured" | "loading" | "denied" | "subscribed
 export default function PushSubscribeButton() {
   const [state, setState] = useState<State>("loading");
   const [busy, setBusy] = useState(false);
+  const { show } = useToast();
 
   // Check current subscription state on mount
   useEffect(() => {
@@ -36,10 +38,12 @@ export default function PushSubscribeButton() {
       return;
     }
 
+    let cancelled = false;
     (async () => {
       try {
         const reg = await navigator.serviceWorker.ready;
         const existing = await reg.pushManager.getSubscription();
+        if (cancelled) return;
         if (existing) {
           setState("subscribed");
         } else {
@@ -47,9 +51,12 @@ export default function PushSubscribeButton() {
           setState(perm === "denied" ? "denied" : "unsubscribed");
         }
       } catch {
-        setState("unsupported");
+        if (!cancelled) setState("unsupported");
       }
     })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   async function subscribe() {
@@ -78,9 +85,11 @@ export default function PushSubscribeButton() {
         setState("subscribed");
       } else {
         await sub.unsubscribe();
+        show("Couldn't enable notifications. Please try again.", "error");
       }
     } catch (e) {
       console.error("[push] subscribe error:", e);
+      show("Couldn't enable notifications. Please try again.", "error");
     } finally {
       setBusy(false);
     }

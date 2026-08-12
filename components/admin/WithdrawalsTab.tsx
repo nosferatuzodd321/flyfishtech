@@ -171,11 +171,23 @@ export default function WithdrawalsTab() {
                       copyable
                     />
                   </div>
+                ) : w.ifsc === "MOBILE-PK" ? (
+                  <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+                    <DetailField label="Wallet" value={w.bank_name} />
+                    <DetailField label="Holder" value={w.account_holder} />
+                    <DetailField label="Phone" value={w.account_number} mono copyable />
+                  </div>
+                ) : w.ifsc === "IBAN-PK" ? (
+                  <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+                    <DetailField label="Bank" value={w.bank_name} />
+                    <DetailField label="Holder" value={w.account_holder} />
+                    <DetailField label="IBAN" value={w.account_number} mono copyable />
+                  </div>
                 ) : (
                   <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                     <DetailField label="Bank" value={w.bank_name} />
                     <DetailField label="Holder" value={w.account_holder} />
-                    <DetailField label="Account" value={w.account_number} mono />
+                    <DetailField label="Account" value={w.account_number} mono copyable />
                     <DetailField label="IFSC" value={w.ifsc} mono />
                   </div>
                 )}
