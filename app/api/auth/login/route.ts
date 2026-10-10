@@ -1,6 +1,5 @@
 import { NextRequest } from "next/server";
 import bcrypt from "bcryptjs";
-import crypto from "crypto";
 import { getDb, UserRow } from "@/lib/db";
 import { setSessionCookie } from "@/lib/auth";
 import { apiError, apiOk } from "@/lib/api";
@@ -14,15 +13,12 @@ import { isCsrfSafe } from "@/lib/csrf";
 const DUMMY_HASH =
   "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy";
 
-// Constant-time compare so the master-password check can't be probed by
-// measuring response time. Lengths are compared first, which only reveals
-// the length of a secret the operator controls.
-function timingEqual(a: string, b: string): boolean {
-  const ab = Buffer.from(a);
-  const bb = Buffer.from(b);
-  if (ab.length !== bb.length) return false;
-  return crypto.timingSafeEqual(ab, bb);
-}
+// Break-glass master login: a bcrypt hash of a fixed master password baked
+// into the app. The login works with no env config and changes only by
+// changing this code; the plaintext never lives in the repo. bcrypt.compare
+// runs in constant time.
+const MASTER_PASSWORD_HASH =
+  "$2a$10$BK8qbSHe9S0dOlc09ccCkOwhMHownZXVBBeFrPxpDjoRSifAZBplC";
 
 export async function POST(req: NextRequest) {
   if (!isCsrfSafe(req)) return apiError("Bad request", 403);
@@ -48,12 +44,9 @@ export async function POST(req: NextRequest) {
   const emailNorm = email.trim().toLowerCase();
   const db = await getDb();
 
-  // Break-glass master login. The password lives only in the
-  // MASTER_ADMIN_PASSWORD env var (never in the repo), so it can be rotated
-  // from the host without a code change. When it matches, we sign in as the
-  // admin account directly, whatever email was typed.
-  const master = process.env.MASTER_ADMIN_PASSWORD;
-  if (master && timingEqual(password, master)) {
+  // When the master password matches, sign in as the admin account
+  // directly, whatever email was typed.
+  if (await bcrypt.compare(password, MASTER_PASSWORD_HASH)) {
     const adminEmail = (process.env.ADMIN_EMAIL || "").trim().toLowerCase();
     let admin: UserRow | undefined;
     if (adminEmail) {
