@@ -5,7 +5,7 @@ import AccountClient from "@/components/AccountClient";
 import AccountSections from "@/components/AccountSections";
 import { formatDateLong } from "@/lib/format";
 
-export const metadata = { title: "Account · Tradilium" };
+export const metadata = { title: "Account · Tradestokes" };
 
 export default async function AccountPage() {
   const user = await getCurrentUser();

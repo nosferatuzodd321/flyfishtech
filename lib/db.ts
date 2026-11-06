@@ -233,7 +233,7 @@ async function runInit(pool: pg.Pool) {
       );
     }
 
-    const seedEmail = (process.env.ADMIN_EMAIL ?? "admin@tradilium.com")
+    const seedEmail = (process.env.ADMIN_EMAIL ?? "admin@tradestokes.com")
       .trim()
       .toLowerCase();
     const seedPassword = process.env.ADMIN_PASSWORD ?? "admin123";

@@ -151,7 +151,7 @@ export default function CandleChart({
     return { v, y: yFor(v) };
   });
 
-  const accent = up ? "#14b8a6" : "#f87171";
+  const accent = up ? "#61d6a5" : "#ff777b";
 
   return (
     <div ref={containerRef} className="relative">
@@ -215,7 +215,7 @@ export default function CandleChart({
         {candles.map((c, i) => {
           const x = padding.left + i * stepX + stepX / 2;
           const isUp = c.close >= c.open;
-          const color = isUp ? "#14b8a6" : "#f87171";
+          const color = isUp ? "#61d6a5" : "#ff777b";
           const bodyTop = yFor(Math.max(c.open, c.close));
           const bodyBot = yFor(Math.min(c.open, c.close));
           const bodyH = Math.max(1, bodyBot - bodyTop);
@@ -290,7 +290,7 @@ export default function CandleChart({
                 y={volHeight - h}
                 width={candleW}
                 height={h}
-                fill={isUp ? "#14b8a6" : "#f87171"}
+                fill={isUp ? "#61d6a5" : "#ff777b"}
                 opacity="0.35"
               />
             );

@@ -1,0 +1,5 @@
+@extends('layouts.app')
+@section('title','Create account  -  Tradestokes')
+@section('content')
+<div class="mx-auto max-w-md card p-7"><h1 class="text-2xl font-semibold">Create your account</h1><form class="mt-6 space-y-4" method="POST" action="{{ route('register.store') }}">@csrf<label class="block text-sm">Name<input class="field mt-1" name="name" maxlength="80" value="{{ old('name') }}" required></label><label class="block text-sm">Email<input class="field mt-1" type="email" name="email" value="{{ old('email') }}" required></label><label class="block text-sm">Password<input class="field mt-1" type="password" name="password" minlength="6" required></label><label class="block text-sm">Confirm password<input class="field mt-1" type="password" name="password_confirmation" required></label><label class="block text-sm">Withdrawal password<input class="field mt-1" type="password" name="withdraw_password" minlength="4" required></label><label class="block text-sm">Invitation code<input class="field mt-1 uppercase" name="invitation_code" value="{{ old('invitation_code') }}" required></label><button class="btn w-full">Create account</button></form></div>
+@endsection

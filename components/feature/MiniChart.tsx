@@ -9,7 +9,7 @@ import { useEffect, useState } from "react";
  */
 export default function MiniChart({
   seed,
-  color = "#14b8a6",
+  color = "#f28a50",
   height = 160,
   positive = true,
 }: {

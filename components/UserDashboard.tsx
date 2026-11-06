@@ -451,7 +451,7 @@ function ReferCard() {
 
   async function share() {
     const shareData = {
-      title: "Join me on Tradilium",
+      title: "Join me on Tradestokes",
       text: `Use my code ${code} to get $10 when you fund your first trade.`,
       url: typeof window !== "undefined" ? window.location.origin : "",
     };

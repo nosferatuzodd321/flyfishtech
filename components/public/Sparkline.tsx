@@ -23,7 +23,7 @@ export default function Sparkline({
       return `${i === 0 ? "M" : "L"}${x.toFixed(2)},${y.toFixed(2)}`;
     })
     .join(" ");
-  const color = up ? "#14b8a6" : "#f87171";
+  const color = up ? "#61d6a5" : "#ff777b";
   const id = `sp-${Math.random().toString(36).slice(2)}`;
   return (
     <svg

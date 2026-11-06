@@ -17,7 +17,7 @@ function ensureVapid(): boolean {
   const priv = process.env.VAPID_PRIVATE_KEY?.trim();
   if (!pub || !priv) return false;
   const subject =
-    process.env.VAPID_SUBJECT?.trim() ?? "mailto:admin@tradilium.com";
+    process.env.VAPID_SUBJECT?.trim() ?? "mailto:admin@tradestokes.com";
   webpush.setVapidDetails(subject, pub, priv);
   _vapidReady = true;
   return true;
