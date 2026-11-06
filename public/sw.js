@@ -1,4 +1,4 @@
-// Tradilium Service Worker — handles push notifications
+// Tradestokes Service Worker — handles push notifications
 
 self.addEventListener("install", () => {
   self.skipWaiting();
@@ -13,15 +13,15 @@ self.addEventListener("push", (event) => {
   try {
     data = event.data ? event.data.json() : {};
   } catch {
-    data = { title: "Tradilium", body: event.data ? event.data.text() : "" };
+    data = { title: "Tradestokes", body: event.data ? event.data.text() : "" };
   }
 
-  const title = data.title ?? "Tradilium";
+  const title = data.title ?? "Tradestokes";
   const options = {
     body: data.body ?? "",
-    icon: "/icon-192.png",
-    badge: "/icon-192.png",
-    tag: data.tag ?? "tradilium",
+    icon: "/brand-mark.svg",
+    badge: "/brand-mark.svg",
+    tag: data.tag ?? "tradestokes",
     renotify: true,
     data: { url: data.url ?? "/home" },
     actions: data.actions ?? [],

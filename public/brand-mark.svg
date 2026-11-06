@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" role="img" aria-labelledby="title">
+  <title id="title">Tradestokes market mark</title>
+  <rect x="1" y="1" width="38" height="38" rx="9" fill="#1B1D22" stroke="#383B42"/>
+  <path d="M8 11h24M8 30h24" fill="none" stroke="#4B4D53" stroke-width="1.5"/>
+  <path d="M11 27v-6M17 27v-11M23 27v-8M29 27V14" fill="none" stroke="#F28A50" stroke-width="3" stroke-linecap="square"/>
+  <path d="m9 16 4-3 4 2 4-4 4 2 5-5" fill="none" stroke="#FFE0C8" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="29" cy="8" r="2" fill="#F28A50"/>
+</svg>

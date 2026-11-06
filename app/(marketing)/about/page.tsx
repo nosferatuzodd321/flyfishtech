@@ -1,6 +1,6 @@
 import PageHeader from "@/components/public/PageHeader";
 
-export const metadata = { title: "About · Tradilium" };
+export const metadata = { title: "About · Tradestokes" };
 
 export default function AboutPage() {
   return (
@@ -8,7 +8,7 @@ export default function AboutPage() {
       <PageHeader
         eyebrow="About us"
         title="A modern desk for modern traders"
-        subtitle="Tradilium was built by engineers who trade and traders who code — with a simple belief: trading platforms should be fast, honest, and beautiful."
+        subtitle="Tradestokes was built by engineers who trade and traders who code — with a simple belief: trading platforms should be fast, honest, and beautiful."
       />
       <div className="max-w-3xl mx-auto px-4 sm:px-6 py-16 prose-style">
         <h2>Our mission</h2>
@@ -47,7 +47,7 @@ export default function AboutPage() {
 
         <h2>The team</h2>
         <p>
-          Tradilium is built by a small, focused team with backgrounds at
+          Tradestokes is built by a small, focused team with backgrounds at
           leading exchanges, high-frequency trading firms, and consumer fintech
           companies. We obsess over the details so you don't have to.
         </p>

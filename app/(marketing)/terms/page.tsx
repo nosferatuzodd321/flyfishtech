@@ -1,6 +1,6 @@
 import PageHeader from "@/components/public/PageHeader";
 
-export const metadata = { title: "Terms of Service · Tradilium" };
+export const metadata = { title: "Terms of Service · Tradestokes" };
 
 export default function TermsPage() {
   return (
@@ -8,7 +8,7 @@ export default function TermsPage() {
       <PageHeader
         eyebrow="Legal"
         title="Terms of Service"
-        subtitle="Please read these terms carefully before using Tradilium."
+        subtitle="Please read these terms carefully before using Tradestokes."
       />
       <article className="max-w-3xl mx-auto px-4 sm:px-6 py-16 space-y-6 text-gray-300 leading-relaxed">
         <p className="text-sm text-gray-500">
@@ -17,7 +17,7 @@ export default function TermsPage() {
 
         <Section title="1. Acceptance">
           <p>
-            By creating an account or using Tradilium, you agree to these
+            By creating an account or using Tradestokes, you agree to these
             Terms of Service and our{" "}
             <a href="/privacy" className="text-accent hover:underline">
               Privacy Policy
@@ -30,7 +30,7 @@ export default function TermsPage() {
           <p>
             You must be at least 18 years old and able to form a binding
             contract in your jurisdiction. You are solely responsible for
-            ensuring that using Tradilium is legal where you live.
+            ensuring that using Tradestokes is legal where you live.
           </p>
         </Section>
 
@@ -45,7 +45,7 @@ export default function TermsPage() {
         <Section title="4. Trading risk">
           <p>
             Cryptocurrency trading involves substantial risk. Prices are
-            volatile, and losses can exceed deposits. Nothing on Tradilium
+            volatile, and losses can exceed deposits. Nothing on Tradestokes
             constitutes investment, legal, or tax advice.
           </p>
           <p>
@@ -86,7 +86,7 @@ export default function TermsPage() {
 
         <Section title="8. Limitation of liability">
           <p>
-            To the maximum extent permitted by law, Tradilium is not liable
+            To the maximum extent permitted by law, Tradestokes is not liable
             for indirect, incidental, special, or consequential damages — or
             for lost profits, revenues, or data — arising from your use of the
             service.
@@ -111,10 +111,10 @@ export default function TermsPage() {
           <p>
             Questions about these terms? Email{" "}
             <a
-              href="mailto:legal@tradilium.com"
+              href="mailto:legal@tradestokes.com"
               className="text-accent hover:underline"
             >
-              legal@tradilium.com
+              legal@tradestokes.com
             </a>
             .
           </p>

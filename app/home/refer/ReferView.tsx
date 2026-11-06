@@ -32,8 +32,8 @@ export default function ReferView({ userName }: { userName: string }) {
 
   async function share() {
     const data = {
-      title: "Join me on Tradilium",
-      text: `Use my code ${code} to get $5 when you join Tradilium.`,
+      title: "Join me on Tradestokes",
+      text: `Use my code ${code} to get $5 when you join Tradestokes.`,
       url: link,
     };
     if (typeof navigator !== "undefined" && navigator.share) {

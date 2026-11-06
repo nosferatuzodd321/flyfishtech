@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-export const metadata = { title: "Page not found · Tradilium" };
+export const metadata = { title: "Page not found · Tradestokes" };
 
 export default function NotFound() {
   return (

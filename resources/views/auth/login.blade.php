@@ -1,0 +1,5 @@
+@extends('layouts.app')
+@section('title','Log in  -  Tradestokes')
+@section('content')
+<div class="mx-auto max-w-md card p-7"><h1 class="text-2xl font-semibold">Welcome back</h1><p class="mt-2 text-sm text-slate-400">Log in to your account.</p><form class="mt-6 space-y-4" method="POST" action="{{ route('login.store') }}">@csrf<label class="block text-sm">Email<input class="field mt-1" type="email" name="email" value="{{ old('email') }}" required></label><label class="block text-sm">Password<input class="field mt-1" type="password" name="password" required></label><label class="flex gap-2 text-sm text-slate-400"><input type="checkbox" name="remember" value="1"> Remember me</label><button class="btn w-full">Log in</button></form><p class="mt-5 text-sm text-slate-400">Need an account? <a class="text-orange-300" href="{{ route('register') }}">Register with an invite code</a></p></div>
+@endsection

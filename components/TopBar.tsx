@@ -14,7 +14,7 @@ const LINKS = [
   { href: "/faq", label: "Help" },
 ];
 
-const LS_SEEN_KEY = "tradilium_notif_seen_at";
+const LS_SEEN_KEY = "tradestokes_notif_seen_at";
 
 // ── Audio / haptics ─────────────────────────────────────────────────────────
 

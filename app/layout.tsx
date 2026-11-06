@@ -9,7 +9,7 @@ import { getClientIpFromHeaders } from "@/lib/ip";
 import { getCurrentUser } from "@/lib/auth";
 
 export const metadata: Metadata = {
-  title: "Tradilium",
+  title: "Tradestokes",
   description: "Trade smart. Move fast.",
   manifest: "/manifest.json",
 };
@@ -41,9 +41,9 @@ export default async function RootLayout({
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-        <meta name="apple-mobile-web-app-title" content="Tradilium" />
-        <meta name="theme-color" content="#14b8a6" />
-        <link rel="apple-touch-icon" href="/icon-192.png" />
+        <meta name="apple-mobile-web-app-title" content="Tradestokes" />
+        <meta name="theme-color" content="#f28a50" />
+        <link rel="apple-touch-icon" href="/brand-mark.svg" />
         <script
           dangerouslySetInnerHTML={{
             __html: `

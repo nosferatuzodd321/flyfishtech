@@ -1,0 +1,6 @@
+@extends('layouts.app')
+@section('title','Account settings  -  Tradestokes')
+@section('content')
+<h1 class="text-3xl font-semibold">Account settings</h1><div class="card mt-6 max-w-xl p-6"><p><span class="text-slate-400">Name</span><br>{{ $user->name }}</p><p class="mt-4"><span class="text-slate-400">Email</span><br>{{ $user->email }}</p><p class="mt-4"><span class="text-slate-400">Member since</span><br>{{ $user->created_at->format('M j, Y') }}</p></div>
+<div class="card mt-6 max-w-xl p-6"><h2 class="text-xl font-semibold">Change password</h2><form class="mt-4 space-y-4" method="POST" action="{{ route('account.password') }}">@csrf<label class="block text-sm">Current password<input class="field mt-1" type="password" name="current_password" required></label><label class="block text-sm">New password<input class="field mt-1" type="password" name="password" minlength="8" required></label><label class="block text-sm">Confirm new password<input class="field mt-1" type="password" name="password_confirmation" required></label><button class="btn">Update password</button></form></div>
+@endsection

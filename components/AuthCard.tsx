@@ -47,7 +47,7 @@ export default function AuthCard({ mode }: { mode: "login" | "register" }) {
         return;
       }
       if (isRegister) {
-        show("Account created. Welcome to Tradilium.", "success");
+        show("Account created. Welcome to Tradestokes.", "success");
       }
       router.push(data.isAdmin ? "/admin" : "/home");
       router.refresh();
@@ -314,7 +314,7 @@ export default function AuthCard({ mode }: { mode: "login" | "register" }) {
                 </>
               ) : (
                 <>
-                  New to Tradilium?{" "}
+                  New to Tradestokes?{" "}
                   <Link href="/register" className="text-accent hover:underline">
                     Create an account
                   </Link>
@@ -498,7 +498,7 @@ function ReferralPanel({ isRegister }: { isRegister: boolean }) {
                 className="w-6 h-6 rounded-full border-2 border-bg-card flex items-center justify-center text-[10px] font-semibold text-white"
                 style={{
                   background: [
-                    "linear-gradient(135deg,#14b8a6,#0d9488)",
+                    "#f28a50",
                     "linear-gradient(135deg,#eab308,#ca8a04)",
                     "linear-gradient(135deg,#6366f1,#4f46e5)",
                     "linear-gradient(135deg,#ec4899,#db2777)",
@@ -509,7 +509,7 @@ function ReferralPanel({ isRegister }: { isRegister: boolean }) {
               </div>
             ))}
           </div>
-          <span>Join 180,000+ traders using Tradilium.</span>
+          <span>Join 180,000+ traders using Tradestokes.</span>
         </div>
       </div>
     </div>

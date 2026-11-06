@@ -1,7 +1,7 @@
 import PageHeader from "@/components/public/PageHeader";
 import ContactForm from "@/components/public/ContactForm";
 
-export const metadata = { title: "Support · Tradilium" };
+export const metadata = { title: "Support · Tradestokes" };
 
 export default function ContactPage() {
   return (
@@ -15,7 +15,7 @@ export default function ContactPage() {
         <aside className="space-y-5">
           <InfoCard
             title="Customer support"
-            lines={["support@tradilium.com", "24/7 via live chat"]}
+            lines={["support@tradestokes.com", "24/7 via live chat"]}
             icon={
               <path
                 d="M21 15a4 4 0 0 1-4 4H8l-5 3V6a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v9z"
@@ -27,7 +27,7 @@ export default function ContactPage() {
           />
           <InfoCard
             title="Press & media"
-            lines={["press@tradilium.com"]}
+            lines={["press@tradestokes.com"]}
             icon={
               <>
                 <path
@@ -46,7 +46,7 @@ export default function ContactPage() {
           />
           <InfoCard
             title="Legal"
-            lines={["legal@tradilium.com"]}
+            lines={["legal@tradestokes.com"]}
             icon={
               <>
                 <path

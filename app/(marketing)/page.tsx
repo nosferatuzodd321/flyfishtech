@@ -37,7 +37,7 @@ function Hero({ authed, dashHref }: { authed: boolean; dashHref: string }) {
         <h1 className="text-4xl sm:text-6xl font-semibold tracking-tight max-w-3xl mx-auto uppercase leading-tight">
           Trade crypto smarter with{" "}
           <span className="bg-gradient-to-r from-accent to-accent-hover bg-clip-text text-transparent">
-            Tradilium
+            Tradestokes
           </span>
         </h1>
         <p className="mt-5 text-lg text-gray-400 max-w-2xl mx-auto leading-relaxed">
@@ -396,7 +396,7 @@ function CTA({ authed, dashHref }: { authed: boolean; dashHref: string }) {
             Ready to start trading?
           </h2>
           <p className="mt-3 text-gray-300 max-w-xl mx-auto">
-            Join thousands of traders using Tradilium to move faster and trade
+            Join thousands of traders using Tradestokes to move faster and trade
             smarter.
           </p>
           <div className="mt-7 flex items-center justify-center gap-3 flex-wrap">

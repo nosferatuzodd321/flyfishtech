@@ -1,12 +1,12 @@
 import PageHeader from "@/components/public/PageHeader";
 import FAQList from "@/components/public/FAQList";
 
-export const metadata = { title: "FAQ · Tradilium" };
+export const metadata = { title: "FAQ · Tradestokes" };
 
 const ITEMS = [
   {
-    q: "What is Tradilium?",
-    a: "Tradilium is a modern crypto trading platform where you can deposit crypto, open trades on major cryptocurrencies, and cash out your profits.",
+    q: "What is Tradestokes?",
+    a: "Tradestokes is a modern crypto trading platform where you can deposit crypto, open trades on major cryptocurrencies, and cash out your profits.",
   },
   {
     q: "How do I fund my account?",
@@ -42,7 +42,7 @@ const ITEMS = [
   },
   {
     q: "How do I reach support?",
-    a: "Click the Support button on your dashboard to chat directly with our team, or email support@tradilium.com. We respond 24/7.",
+    a: "Click the Support button on your dashboard to chat directly with our team, or email support@tradestokes.com. We respond 24/7.",
   },
 ];
 
@@ -52,7 +52,7 @@ export default function FAQPage() {
       <PageHeader
         eyebrow="Help"
         title="Frequently asked questions"
-        subtitle="Answers to the most common questions about Tradilium."
+        subtitle="Answers to the most common questions about Tradestokes."
       />
       <div className="max-w-3xl mx-auto px-4 sm:px-6 py-16">
         <FAQList items={ITEMS} />

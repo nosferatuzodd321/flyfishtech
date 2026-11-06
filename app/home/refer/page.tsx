@@ -11,7 +11,7 @@ export default async function ReferPage() {
     <FeatureShell
       userName={user.name}
       title="Refer & earn"
-      subtitle="Invite friends to Tradilium. You get $10 when they fund their first trade, and they get $5 to start."
+      subtitle="Invite friends to Tradestokes. You get $10 when they fund their first trade, and they get $5 to start."
     >
       <ReferView userName={user.name} />
     </FeatureShell>
